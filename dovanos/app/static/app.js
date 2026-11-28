@@ -1074,9 +1074,11 @@ VIEWS.ideas = () => {
   const filters = [['', `Visos ${all.length}`], ...[...catN.keys()].sort((a, b) => lt(catLabel(a), catLabel(b))).map(k => ['c:' + k, catLabel(k)]),
     ...[...pN.entries()].sort((a, b) => b[1] - a[1] || lt(pname(a[0]), pname(b[0]))).map(([pid]) => ['p:' + pid, pname(pid)])];
   if (!filters.some(x => x[0] === UI.idf)) UI.idf = '';
-  view.innerHTML = `<label class="searchbox">${svg('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>')}<input type="search" id="iq" placeholder="Ieškoti idėjų" value="${esc(UI.iq || '')}"></label>
-    <div class="chips scroll filters">${filters.map(([k, l]) => `<button class="chip ${UI.idf === k ? 'on' : ''}" data-f="${esc(k)}">${esc(l)}</button>`).join('')}</div>
-    <div id="ilist"></div>`;
+  const sbox = `<label class="searchbox">${svg('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>')}<input type="search" id="iq" placeholder="Ieškoti idėjų" value="${esc(UI.iq || '')}"></label>`;
+  const chips = `<div class="chips scroll filters">${filters.map(([k, l]) => `<button class="chip ${UI.idf === k ? 'on' : ''}" data-f="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
+  // kompiuteryje: paieška, filtrai ir stulpelių skaičius vienoje eilutėje (mažiau slinkimo)
+  view.innerHTML = DESK() ? `<div class="itop">${sbox}${chips}<div class="icols" title="Į kiek stulpelių dalinti sąrašą"><span>Stulpeliai</span>${[1, 2, 3, 4].map(n => `<button data-cols="${n}" class="${ideaCols() === n ? 'on' : ''}">${n}</button>`).join('')}</div></div><div id="ilist"></div>`
+    : `${sbox}${chips}<div id="ilist"></div>`;
   const draw = () => {
     CL = [];
     const q = (UI.iq || '').trim().toLowerCase(), f = UI.idf || '';
@@ -1107,7 +1109,9 @@ VIEWS.ideas = () => {
   $('#iq').oninput = e => { UI.iq = e.target.value; saveUI(); draw(); };
   $$('[data-f]', view).forEach(b => b.onclick = () => { UI.idf = b.dataset.f; saveUI(); $$('[data-f]', view).forEach(x => x.classList.toggle('on', x === b)); draw(); });
   $('#paste').onclick = pasteSheet;
+  $$('[data-cols]', view).forEach(b => b.onclick = () => { UI.icols = +b.dataset.cols; saveUI(); $$('[data-cols]', view).forEach(x => x.classList.toggle('on', x === b)); draw(); });
 };
+const ideaCols = () => [1, 2, 3, 4].includes(UI.icols) ? UI.icols : 2;
 
 // kompiuteryje – tanki lentelė per visą plotį (kaip Excel): idėja, kam, kada tiktų, parduotuvė, panaudota, kaina
 function ideaTable(list, grouped) {
@@ -1115,18 +1119,31 @@ function ideaTable(list, grouped) {
   if (grouped) for (const c of list) { const k = KINDS[(c.gifts[0].cat || '').split('|')[0]] ? c.gifts[0].cat : ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); }
   else groups.set(null, list);
   const keys = [...groups.keys()].sort((a, b) => (a ? 1 : 0) - (b ? 1 : 0) || lt(catLabel(a), catLabel(b)));
+  const gName = k => k ? catLabel(k) : 'Bet kada';
+  const gRow = (k, cont) => `<tr class="it-g"><td colspan="6">${esc(gName(k))}${cont ? ' <span>(tęsinys)</span>' : ` <span>${groups.get(k).length}</span>`}</td></tr>`;
   const row = c => {
     const i = CL.push(c) - 1, g = c.gifts[0], uses = usesOf(g);
-    const usedFull = uses.map(useTxt).join('; ');
-    return `<tr data-c="${i}"><td class="it-t">${thumb(g.photo)}<span>${esc(g.title)}</span>${g.url ? ' <span class="small">🔗</span>' : ''}</td>
-      <td class="it-p">${c.pids.map(pid => `<span class="it-who">${ava(pid, 'xs')}${esc(pname(pid))}</span>`).join('')}</td>
+    const usedFull = uses.map(useTxt).join('; '), who = c.pids.map(pname).join(', ');
+    return `<tr data-c="${i}"><td class="it-t" title="${esc(g.title)}">${thumb(g.photo)}<span>${esc(g.title)}</span>${g.url ? ' <span class="small">🔗</span>' : ''}</td>
+      <td class="it-p" title="${esc(who)}">${c.pids.map(pid => `<span class="it-who">${ava(pid, 'xs')}${esc(pname(pid))}</span>`).join('')}</td>
       <td class="it-c">${g.cat ? esc(catLabel(g.cat)) : '<span class="muted">Bet kada</span>'}</td>
-      <td class="it-s">${esc(g.shop || '')}</td>
+      <td class="it-s" title="${esc(g.shop || '')}">${esc(g.shop || '')}</td>
       <td class="it-u" title="${esc(usedFull)}">${uses.length ? `↺ ${uses.length > 1 ? uses.length + '× · ' : ''}${esc(uses.map(useShort).join(', '))}` : ''}</td>
       <td class="it-m">${money(g.price)}</td></tr>`;
   };
-  return `<div class="itbl-w"><table class="itbl"><thead><tr><th>Idėja</th><th>Kam</th><th>Kada tiktų</th><th>Parduotuvė</th><th>Jau dovanota</th><th class="it-m">Kaina</th></tr></thead>
-    ${keys.map(k => `<tbody>${grouped ? `<tr class="it-g"><td colspan="6">${k ? esc(catLabel(k)) : 'Bet kada'} <span>${groups.get(k).length}</span></td></tr>` : ''}${groups.get(k).map(row).join('')}</tbody>`).join('')}</table></div>`;
+  // eilutės (grupių antraštės + idėjos) dalijamos į N lygių stulpelių; jei grupė tęsiasi kitame – antraštė pakartojama
+  const items = [];
+  for (const k of keys) { if (grouped) items.push({ k }); groups.get(k).forEach(c => items.push({ k, c })); }
+  const n = Math.max(1, Math.min(ideaCols(), Math.ceil(items.length / 6))), per = Math.ceil(items.length / n);
+  const head = `<thead><tr><th>Idėja</th><th>Kam</th><th>Kada tiktų</th><th>Parduotuvė</th><th>Jau dovanota</th><th class="it-m">Kaina</th></tr></thead>`;
+  const tables = [];
+  for (let s = 0; s < items.length; s += per) {
+    const part = items.slice(s, s + per);
+    let b = grouped && part[0].c ? gRow(part[0].k, true) : '';
+    for (const it of part) b += it.c ? row(it.c) : gRow(it.k);
+    tables.push(`<div class="itbl-w"><table class="itbl">${head}<tbody>${b}</tbody></table></div>`);
+  }
+  return `<div class="itbl-cols n${tables.length}" style="--n:${tables.length}">${tables.join('')}</div>`;
 }
 
 // ============================================================ PIRKINIAI

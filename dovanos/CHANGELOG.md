@@ -1,5 +1,11 @@
 # Pakeitimai
 
+## 2.2.0
+- **Idėjos kompiuteryje – keliais stulpeliais.** Viršuje dešinėje pasirinkite **Stulpeliai 1 · 2 · 3 · 4** (numatyta 2). Pasirinkimas įsimenamas. Plačiame ekrane ~75 idėjos telpa be slinkimo.
+- Lentelėje atsirado **vertikalūs skirtukai** tarp Idėja, Kam, Kada tiktų ir kitų stulpelių.
+- Keliuose stulpeliuose eilutės tankesnės; jei grupė (pvz. „Bet kada“) tęsiasi kitame stulpelyje, jos antraštė pakartojama su „(tęsinys)“. Prie 3 stulpelių paslepiama „Parduotuvė“, prie 4 – ir „Kada tiktų“ (užvedus pelę ant teksto matosi visas).
+- Paieška ir filtrai – vienoje eilutėje, **＋ Idėja** mygtukas – viršuje, kad neuždengtų sąrašo.
+
 ## 2.1.3
 - Iššokantys langai telefone: kol langas atidarytas, fono sąrašas nebejuda tempiant pirštu.
 - Telefono mygtukas „Atgal“ dabar uždaro atidarytą langą, o ne išeina iš priedo.

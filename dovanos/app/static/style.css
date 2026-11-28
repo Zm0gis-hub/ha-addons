@@ -458,7 +458,22 @@ details.more[open] summary { margin-bottom: 4px; }
   .cat-h { margin: 14px 4px 6px; }
   #view.full > .searchbox { max-width: 520px; height: 40px; }
   #view.full > .chips.filters { flex-wrap: wrap; overflow: visible; }
-  .itbl-w { margin-top: 12px; background: var(--card); border-radius: 12px; border: 1px solid var(--line); overflow: hidden; }
+  .itop { display: flex; align-items: center; gap: 12px; }
+  .itop .searchbox { flex: 0 0 340px; height: 38px; }
+  .itop .chips.filters { flex: 1; flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
+  .icols { display: flex; align-items: center; gap: 2px; flex: none; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 3px; font-size: 12.5px; color: var(--muted); }
+  .icols span { padding: 0 8px 0 6px; }
+  .icols button { border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; width: 28px; height: 26px; border-radius: 7px; cursor: pointer; }
+  .icols button:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .icols button.on { background: var(--accent); color: #fff; }
+  /* idėjų lentelėje: be tuščios vietos apačioje, „+ Idėja“ viršuje šalia antraštės (neuždengia sąrašo) */
+  body:has(#view .itop) { padding-bottom: 0; }
+  body:has(#view .itop) main#view { padding-bottom: 12px; }
+  body:has(#view .itop) #fab { top: 16px; bottom: auto; right: 84px; height: 40px; padding: 0 16px; box-shadow: none; }
+  .itbl-cols { display: grid; grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr)); gap: 10px; align-items: start; margin-top: 12px; }
+  .itbl-w { background: var(--card); border-radius: 12px; border: 1px solid var(--line); overflow: hidden; }
+  /* vertikalūs skirtukai tarp stulpelių */
+  .itbl th + th, .itbl td + td { border-left: 1px solid var(--line); }
   .itbl { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14px; }
   .itbl th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 8px 12px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--card); z-index: 1; }
   .itbl th:nth-child(1) { width: 30%; } .itbl th:nth-child(2) { width: 22%; } .itbl th:nth-child(3) { width: 12%; }
@@ -475,6 +490,22 @@ details.more[open] summary { margin-bottom: 4px; }
   .itbl .it-c, .itbl .it-s { color: var(--muted); }
   .itbl .it-u { color: var(--accent); font-size: 13px; }
   .itbl .it-m { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  /* keli stulpeliai – tankesnės eilutės, siauresni laukai */
+  .itbl-cols:not(.n1) .itbl { font-size: 13.5px; }
+  .itbl-cols:not(.n1) .itbl th { padding: 6px 8px; }
+  .itbl-cols:not(.n1) .itbl td { padding: 3px 8px; height: 19px; }
+  .itbl-cols:not(.n1) .itbl .it-g td { padding: 4px 8px; height: auto; }
+  .itbl-cols:not(.n1) .itbl .it-t .th { width: 18px; height: 18px; margin-right: 6px; }
+  .itbl-cols:not(.n1) .itbl .it-who { margin-right: 6px; }
+  .itbl-cols:not(.n1) .itbl th:nth-child(1) { width: 34%; } .itbl-cols:not(.n1) .itbl th:nth-child(2) { width: 17%; }
+  .itbl-cols:not(.n1) .itbl th:nth-child(3) { width: 11%; } .itbl-cols:not(.n1) .itbl th:nth-child(4) { width: 11%; }
+  .itbl-cols:not(.n1) .itbl th:nth-child(5) { width: 17%; } .itbl-cols:not(.n1) .itbl th:nth-child(6) { width: 10%; }
+  .itbl-cols.n3 .itbl th:nth-child(4), .itbl-cols.n3 .itbl td:nth-child(4),
+  .itbl-cols.n4 .itbl th:nth-child(3), .itbl-cols.n4 .itbl td:nth-child(3),
+  .itbl-cols.n4 .itbl th:nth-child(4), .itbl-cols.n4 .itbl td:nth-child(4) { display: none; }
+  .itbl-cols.n3 .itbl th:nth-child(1) { width: 38%; }
+  .itbl-cols.n4 .itbl th:nth-child(1) { width: 44%; } .itbl-cols.n4 .itbl th:nth-child(2) { width: 22%; }
+  .itbl-cols.n4 .itbl th:nth-child(5) { width: 20%; } .itbl-cols.n4 .itbl th:nth-child(6) { width: 14%; }
 }
 
 /* Kol atidarytas iššokantis langas – fonas neslenka (telefone pirštu tempiant langą) */
