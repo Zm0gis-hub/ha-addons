@@ -270,7 +270,6 @@ function render() {
 
 // ------------------------------------------------------------ SĄRAŠAS
 routes.list = () => {
-  const mode = UI.listMode || 'shop';
   const L = computeList();
   setTop('Pirkinių sąrašas', { actions: `<button class="icon-btn" id="list-menu" aria-label="Daugiau">⋮</button>` });
   if (L.toBuy.length) $('#title').insertAdjacentHTML('beforeend', ` <span class="title-cnt">${L.toBuy.length}</span>`);
@@ -283,16 +282,12 @@ routes.list = () => {
       return `<button class="chip ${ok ? 'ok' : ''}" data-prog="${x.m.id}">${ok ? '✅ ' : ''}${esc(x.r.title)} <b>${x.done}/${x.total}</b></button>`;
     }).join('')}</div>`;
   }
-  html += `<div class="mode-switch">
-    <button data-mode="shop" class="${mode === 'shop' ? 'on' : ''}">🛒 Parduotuvėje</button>
-    <button data-mode="check" class="${mode === 'check' ? 'on' : ''}">🏠 Namų patikra</button></div>`;
-  if (mode === 'shop') html += shopView(L); else html += checkView(L);
+  html += shopView(L);
   const ins = insAfter && IDX.p[insAfter] && L.toBuy.some(r => r.pid === insAfter) ? IDX.p[insAfter] : null;
   if (!ins) insAfter = null;
   html += `<form class="addbar dock" id="addform">${ins ? `<div class="ins-chip">↳ Įterpiama po: <b>${esc(ins.name)}</b><button type="button" id="ins-x" aria-label="Atšaukti įterpimą">✕</button></div>` : ''}<div class="ac-wrap grow"><input type="text" id="addin" placeholder="Pridėti prekę, pvz. 2 l pieno" autocomplete="off" enterkeyhint="done"></div><button class="btn primary" id="addbtn" aria-label="Pridėti">＋</button></form>`;
   view.innerHTML = html;
 
-  $$('[data-mode]').forEach(b => b.onclick = () => { UI.listMode = b.dataset.mode; saveUI(); render(); });
   $$('[data-prog]').forEach(b => b.onclick = () => progressSheet(L.progress.find(x => x.m.id == b.dataset.prog)));
   autocomplete($('#addin'), { prefixQty: true, shield: true, onPick: () => $('#addform').requestSubmit() }); // paspaustas pasiūlymas iškart įdedamas į sąrašą
   $('#ins-x') && ($('#ins-x').onclick = () => { insAfter = null; render(); });
@@ -339,15 +334,6 @@ function shopView(L) {
   if (L.bought.length) h += `<details class="fold" ${UI.openBought ? 'open' : ''} data-fold="openBought"><summary>Nupirkta (${L.bought.length})</summary><div class="card items">${manualSort(L.bought).map(r => itemRow(r, 'shop')).join('')}</div></details>`;
   const haveAll = [...L.have, ...L.always];
   if (haveAll.length) h += `<details class="fold" data-fold="openHave" ${UI.openHave ? 'open' : ''}><summary>Turima namie (${haveAll.length})</summary><div class="card items">${haveAll.map(r => `<div class="item"><div class="grow" data-info="${r.pid}"><div class="name muted">${esc(r.p.name)}</div></div><div class="qty muted">${esc(fmtAmounts(r.amounts))}</div></div>`).join('')}</div></details>`;
-  return h;
-}
-
-function checkView(L) {
-  const rowsAll = [...L.toBuy, ...L.have];
-  if (!rowsAll.length && !L.always.length) return `<div class="empty"><span class="big">🏠</span>Nėra ką tikrinti. Pirma pridėkite receptų į <a href="#menu">meniu</a>.</div>`;
-  let h = `<p class="muted small" style="margin:0 4px 6px">Pažymėkite, ką jau turite namie. <b>Turiu</b> – pirkti nereikia. <b>Baigiasi</b> – receptui užteks, bet nupirkti reikia.</p>`;
-  if (rowsAll.length) h += `<div class="card items" id="sortlist">${manualSort(rowsAll).map(r => itemRow(r, 'check')).join('')}</div>`;
-  if (L.always.length) h += `<details class="fold"><summary>Visada turima (${L.always.length})</summary><div class="card items">${L.always.map(r => itemRow(r, 'check')).join('')}</div></details>`;
   return h;
 }
 
@@ -536,7 +522,7 @@ function itemSheet(pid) {
     <label class="field"><span>Pastaba (pvz. „Lidl Plus kuponas“)</span><input type="text" id="ix-note" value="${esc(extra?.note || '')}"></label>
     <label class="field"><span>Kategorija ${p.section_id ? '' : '<b style="color:var(--warn)">– nepriskirta</b>'}</span><select id="ix-sec"><option value="">— nepriskirta —</option>${S.sections.map(s => `<option value="${s.id}" ${s.id === p.section_id ? 'selected' : ''}>${esc(s.emoji + ' ' + s.name)}</option>`).join('')}</select></label>
     <div class="row">
-      <button class="btn grow" id="ix-have">${st.state === 'have' ? '↺ Vis dėlto reikia' : '🏠 Turiu namie'}</button>
+      ${st.state === 'have' ? '<button class="btn grow" id="ix-have">↺ Vis dėlto reikia</button>' : ''}
       ${L.toBuy.some(r => r.pid === pid) ? '<button class="btn grow" id="ix-ins">↳ Įterpti po šia</button>' : ''}
     </div></div>
     <div class="sheet-actions">
@@ -560,7 +546,7 @@ function itemSheet(pid) {
       closeSheet(); await load();
     };
     $('#ix-ins') && ($('#ix-ins').onclick = () => { insAfter = pid; closeSheet(); render(); setTimeout(() => $('#addin')?.focus(), 50); });
-    $('#ix-have').onclick = async () => { await act('state', { product_id: pid, state: st.state === 'have' ? null : 'have' }); closeSheet(); };
+    $('#ix-have') && ($('#ix-have').onclick = async () => { await act('state', { product_id: pid, state: null }); closeSheet(); });
     $('#ix-del') && ($('#ix-del').onclick = async () => { for (const id of o.extraIds) await api('api/do/extra_delete', { id }); closeSheet(); await load(); });
   });
 }
@@ -770,6 +756,7 @@ routes.recipe = id => {
     <button class="btn primary grow" onclick="go('#cook/${id}')">👩‍🍳 Gaminti</button>
     <button class="btn grow" id="r-menu">📅 Į meniu</button>
   </div>
+  <button class="btn block" id="r-buy" style="margin:0 0 10px">🛒 Pirkti prekes</button>
   <div class="card pad"><div class="row"><h2 class="grow" style="margin:0">Ingredientai</h2>
     <div class="serv"><button id="svm">−</button><b>${fmtNum(sv)}</b><button id="svp">＋</button></div></div>
     <div class="muted small" style="text-align:right;margin-bottom:6px">porcijos</div>
@@ -786,6 +773,16 @@ routes.recipe = id => {
   $('#svp').onclick = () => { UI.serv.n = sv + 1; render(); };
   $('#r-fav').onclick = () => act('recipe_save', recipePayload(r, { favorite: !r.favorite }));
   $('#r-cooked').onclick = async () => { await act('cooked_now', { recipe_id: r.id }); toast('Įrašyta į istoriją'); };
+  $('#r-buy').onclick = () => {
+    const pick = {}; r.ingredients.forEach(i => pick[i.product_id] = !IDX.p[i.product_id]?.always_have);
+    const rows = () => r.ingredients.map(i => { const on = pick[i.product_id]; return `<div class="item" data-pid="${i.product_id}"><div class="grow"><div class="name">${esc(IDX.p[i.product_id]?.name)}</div><div class="sub">${i.qty != null ? esc(fmtAmount(i.qty * f, i.unit)) : esc(i.unit)}</div></div><div class="tri"><button class="need ${on ? 'on' : ''}" data-b="1">Pirkti</button><button class="have ${on ? '' : 'on'}" data-b="0">Turiu</button></div></div>`; }).join('');
+    sheet(`<h3>Ką reikia nupirkti?</h3><p class="muted small" style="margin:0 2px 8px">Pažymėkite, ką jau turite namie – į sąrašą pateks tik „Pirkti“.</p><div class="card items" id="buyl"></div>
+      <div class="sheet-actions"><button class="btn primary" id="buyok"><span id="buyn"></span></button></div>`, () => {
+      const upd = () => { $('#buyl').innerHTML = rows(); $('#buyn').textContent = `Į pirkinių sąrašą (${Object.values(pick).filter(Boolean).length})`; $$('#buyl [data-b]').forEach(b => b.onclick = () => { pick[+b.closest('[data-pid]').dataset.pid] = b.dataset.b === '1'; upd(); }); };
+      upd();
+      $('#buyok').onclick = async () => { await act('menu_add', { day: S.today, recipe_id: r.id, servings: sv }); for (const [pid, on] of Object.entries(pick)) if (!on) await act('state', { product_id: +pid, state: 'have' }); closeSheet(); toast('Įdėta į pirkinių sąrašą'); };
+    });
+  };
   $('#r-menu').onclick = () => {
     const opts = [...Array(10)].map((_, i) => { const d = parseDate(S.today); d.setDate(d.getDate() + i); return dateStr(d); });
     sheet(`<h3>Į kurią dieną?</h3><div class="card" style="overflow:hidden">${opts.map((d, i) => `<div class="list-row" data-d="${d}" style="cursor:pointer"><b class="grow">${i === 0 ? 'Šiandien' : i === 1 ? 'Rytoj' : DAYS[parseDate(d).getDay()]}</b><span class="muted">${parseDate(d).getDate()} ${MONTHS[parseDate(d).getMonth()]}</span></div>`).join('')}</div>`, () => {

@@ -1,5 +1,10 @@
 # Pakeitimai
 
+## 1.13.0
+- Pirkinių sąrašas skirtas tik pirkimui: prekės lange nebėra mygtuko „🏠 Turiu namie“, o sąrašo viršuje – skirtuko „🏠 Namų patikra“.
+- Recepte naujas mygtukas **🛒 Pirkti prekes**: kiekvienam ingredientui pasirenkate „Pirkti“ arba „Turiu“, į sąrašą patenka tik tai, ką reikia nupirkti (receptas įdedamas į šiandienos meniu).
+- Prekes, pažymėtas „Turiu“, matysite sąrašo apačioje „Turima namie“; paspaudus prekę – „↺ Vis dėlto reikia“.
+
 ## 1.12.2
 - Iššokantys langai telefone: kol langas atidarytas, fono sąrašas nebejuda tempiant pirštu.
 - Telefono mygtukas „Atgal“ dabar uždaro atidarytą langą, o ne išeina iš priedo.
