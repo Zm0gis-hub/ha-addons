@@ -101,13 +101,14 @@ function sortKey(it) {
 function itemHtml(it) {
   const st = STATUS[it.status] || STATUS.unknown;
   const checking = S.checking === it.id;
-  const meta = [euro(it.price), it.max_price ? `riba ≤ ${euro(it.max_price)}` : '',
+  const lim = it.max_price || S.settings.max_price;
+  const meta = [euro(it.price),
     checking ? 'tikrinama…' : ago(it.checked_at), it.enabled ? '' : 'sustabdyta'].filter(Boolean).join(' · ');
   let note = '';
   if (it.probe === 'blocked') note = '🛡️ Paskutinį kartą parduotuvė užblokavo – rodoma ankstesnė būsena';
   else if (it.probe === 'error') note = '⚠️ Paskutinis tikrinimas nepavyko – rodoma ankstesnė būsena';
   else if (it.status === 'blocked') note = '🛡️ Apsauga nuo botų – tikrinama kas 30 min.';
-  else if (it.status === 'pricey') note = '💸 Brangiau nei riba – neskambinu';
+  else if (it.status === 'pricey') note = `💸 Brangiau nei ${euro(lim)} – neskambinu`;
   else if (it.status === 'changed') note = it.error;
   else if ((it.status === 'in' || it.status === 'pre') && it.muted) note = '🔕 Nutildyta';
   if (it.mode === 'watch') note = '👁 Tik stebima – telefonas neskambės' + (note ? ' · ' + note : '');
@@ -237,7 +238,6 @@ function itemSheet(id, refresh) {
     </div>
     ${(it.status === 'in' || it.status === 'pre') ? `<button class="btn block" id="b-mute">${it.muted ? '🔔 Vėl priminti' : '🔕 Nutildyti priminimus'}</button>` : ''}
     <div class="seg"><button id="m-alert" class="${it.mode !== 'watch' ? 'on' : ''}">🔔 Pranešti</button><button id="m-watch" class="${it.mode === 'watch' ? 'on' : ''}">👁 Tik stebėti</button></div>
-    <label class="field">Pranešti tik jei kaina ne didesnė nei (€)<input id="f-max" inputmode="decimal" value="${it.max_price ?? ''}" placeholder="be ribos"></label>
     ${it.status === 'changed' ? '<button class="btn block" id="b-accept">✓ Tai ta pati prekė – sekti toliau</button>' : ''}
     <button class="btn block" id="b-sim">🧪 Imituoti atsiradimą (bandymas)</button>
     ${keepResult || '<div id="sim-res" hidden></div>'}
@@ -254,7 +254,6 @@ function itemSheet(id, refresh) {
   $('#f-name').onchange = e => act('update', { id, custom_name: e.target.value });
   $('#m-alert').onclick = () => act('update', { id, mode: 'alert' });
   $('#m-watch').onclick = () => act('update', { id, mode: 'watch' });
-  $('#f-max').onchange = e => act('update', { id, max_price: e.target.value }).then(() => toast('Riba išsaugota'));
   if ($('#b-accept')) $('#b-accept').onclick = () => act('update', { id, accept_name: true });
   $('#b-del').onclick = () => { if (confirm('Nebesekti šios prekės?')) act('delete', { id }).then(closeSheet); };
   $('#b-sim').onclick = async e => {
@@ -293,6 +292,9 @@ function settingsSheet() {
       ${phones}
       <label class="check"><input type="checkbox" id="persist" ${s.persistent ? 'checked' : ''}><span>🏠 Dar ir HA pranešimų skiltyje (varpelis)</span></label>
     </div>
+    <h3>💸 Kainos riba</h3>
+    <label class="field">Pranešti tik jei kaina ne didesnė nei (€) – galioja visoms prekėms<input id="g-max" inputmode="decimal" value="${s.max_price ?? ''}" placeholder="be ribos"></label>
+    <p class="small muted" style="margin:0">Brangesnės prekės rodomos kaip 💸 „Per brangu“, bet telefonas neskamba. Palik tuščią – pranešiu bet kokia kaina.</p>
     <h3>⏱ Tikrinimas</h3>
     <div class="row">
       <label class="field">Tikrinti kas<select id="interval">${[3, 5, 10, 15, 30].map(v => opt(v, s.interval, v + ' min.')).join('')}</select></label>
@@ -317,6 +319,7 @@ function settingsSheet() {
   $('#rep-every').onchange = e => act('settings', { repeat_every: +e.target.value });
   $('#rep-max').onchange = e => act('settings', { repeat_max: +e.target.value });
   $('#b-close').onclick = closeSheet;
+  $('#g-max').onchange = e => act('settings', { max_price: e.target.value }).then(() => toast(S.settings.max_price ? `Riba ${euro(S.settings.max_price)} visoms prekėms` : 'Riba išjungta'));
   $('#b-test').onclick = async e => {
     e.target.disabled = true; e.target.textContent = 'Siunčiama…';
     try {

@@ -1,5 +1,9 @@
 # Pakeitimai
 
+## 1.4.0
+- 💸 **Viena kainos riba visoms prekėms** (⚙️ Nustatymai, iš anksto 100 €) – galioja ir juodiems, ir baltiems, ir paieškoje rastiems. Atskirų ribų kiekvienai prekei nebereikia.
+- Pakeitus ribą, prekės persirikiuoja iškart: jei riba pakelta ir prekė dabar tinka – iškart „YRA!“ ir pranešimas, nelaukiant kito tikrinimo.
+
 ## 1.3.0
 - 📊 Viršuje kortelė **„Paskutiniai atsiradimai“**: 5 paskutiniai kartai, kai prekė atsirado – kas, kurioje parduotuvėje, kada, už kiek, kiek laiko buvo ir ar pranešta / per brangu / tik stebima.
 - Sąrašas kompaktiškesnis: nebėra kairės ikonos, pavadinimas rodomas visas, prie jo ženklelis ⚫ Juodas / ⚪ Baltas.

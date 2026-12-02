@@ -39,7 +39,7 @@ SUPERVISOR_TOKEN = os.environ.get("SUPERVISOR_TOKEN", "")
 HA_HOST = os.environ.get("SEKIKLIS_HA_HOST", "supervisor")
 HA_PORT = int(os.environ.get("SEKIKLIS_HA_PORT", "80"))
 ACTION_PREFIX = "SEKIKLIS_"
-VERSION = "1.2.0"
+VERSION = "1.4.0"
 LOCK = threading.RLock()
 WAKE = threading.Event()
 
@@ -97,6 +97,17 @@ RE_BLACK = re.compile(r"(juod|black|czarn|musta|\bmust\b|melna)", re.I)
 RE_WHITE = re.compile(r"(balt|white|biał|bial|valkoi|valge|\bbalta)", re.I)
 
 
+def limit_of(it):
+    """Galiojanti kainos riba: prekės sava, o jei nėra – bendra iš nustatymų."""
+    own = it.get("max_price")
+    return own if own else STATE["settings"].get("max_price")
+
+
+def over_limit(it):
+    lim = limit_of(it)
+    return bool(lim and it.get("price") and it["price"] > lim)
+
+
 def is_target(name):
     n = name or ""
     return bool(RE_GTA.search(n) and RE_PAD.search(n) and not RE_NOT.search(n))
@@ -117,6 +128,7 @@ DEFAULT_SETTINGS = {
     "repeat_every": 10,     # min. tarp pakartotinių pranešimų
     "repeat_max": 6,        # kiek kartų iš viso siųsti, kol nenutildyta
     "watchdog": True,       # pranešti, jei sekiklis nebeveikia
+    "max_price": 100.0,     # bendra kainos riba visoms prekėms (None – be ribos)
 }
 
 STATE = {"seq": 0, "items": [], "searches": [], "seed_version": 0, "settings": dict(DEFAULT_SETTINGS),
@@ -152,8 +164,6 @@ def new_item(url, **kw):
     STATE["seq"] += 1
     it = {"id": STATE["seq"], "url": url, "shop": shop_name(url)}
     it.update(json.loads(json.dumps(ITEM_DEFAULTS)))
-    if colour_of(url) == "white":
-        it["max_price"] = WHITE_LIMIT
     it.update(kw)
     return it
 
@@ -185,9 +195,28 @@ def migrate():
             if u not in shave:
                 STATE["searches"].append(new_search(u))
         STATE["seed_version"] = 2
+    if STATE.get("seed_version", 0) < 3:
+        # 1.4: viena bendra riba – automatiškai nustatytos baltųjų ribos (90/100 €) pereina į bendrą
+        for it in STATE["items"]:
+            if it.get("max_price") in (90.0, 100.0):
+                it["max_price"] = None
+        STATE["seed_version"] = 3
+    reapply_limits()
+
+
+def reapply_limits(alert=False):
+    """Pritaiko ribą iškart, nelaukiant tikrinimo: per brangios – tyliai „Per brangu“,
+    o tos, kurios po ribos pakeitimo tinka – iškart „YRA“ (ir, jei alert, skambina)."""
     for it in STATE["items"]:
-        if it["status"] in AVAILABLE and it.get("max_price") and it.get("price") and it["price"] > it["max_price"]:
+        if it["status"] in AVAILABLE and over_limit(it):
             it["status"] = "pricey"
+            it["changed_at"] = now_ts()
+        elif it["status"] == "pricey" and not over_limit(it):
+            it["status"], it["changed_at"] = "in", now_ts()
+            it["alerts"], it["last_alert"], it["muted"] = 0, 0, False
+            it["next_at"] = 0
+            if alert and it.get("enabled", True) and it.get("mode", "alert") == "alert":
+                fire_alert(it)
 
 
 def load_state():
@@ -459,7 +488,7 @@ def apply_result(it, status, err, name, price):
     if price is not None and status != "changed":
         it["price"] = price
     # kainos riba: yra, bet per brangu – rodom, bet neskambinam
-    if status in AVAILABLE and it.get("max_price") and it.get("price") and it["price"] > it["max_price"]:
+    if status in AVAILABLE and over_limit(it):
         status = "pricey"
     if status in ("in", "pre", "out", "unknown", "pricey", "changed"):
         it["fails"] = 0
@@ -740,8 +769,6 @@ def checker_loop():
 def add_discovered(sr, url, name):
     """Paieškoje rasta nauja prekė: įtraukiam į sekimą ir pranešam (jei ne baltas brangiau nei riba)."""
     it = new_item(url, name=name, source="search", ref_name=name)
-    if colour_of(name) == "white":
-        it["max_price"] = WHITE_LIMIT
     STATE["items"].append(it)
     sr.setdefault("added", []).insert(0, {"at": iso(), "url": url, "name": name})
     sr["added"] = sr["added"][:20]
@@ -755,7 +782,7 @@ def announce_new(it, became):
     it["announce"] = False
     if became:  # jau išsiųstas skubus „Atsirado!“
         return
-    lim = it.get("max_price")
+    lim = limit_of(it)
     if it["status"] in ("pricey", "changed", "blocked", "error"):
         return
     if lim and (it.get("price") is None or it["price"] > lim):
@@ -928,10 +955,8 @@ def act_update(d):
     if "max_price" in d:
         mp = to_price(d["max_price"])
         it["max_price"] = mp if mp and mp > 0 else None
-        # perskaičiuojam būseną pagal naują ribą (be naujo tikrinimo)
-        if it["status"] in ("pricey", "in", "pre"):
-            it["next_at"] = 0
-            WAKE.set()
+        reapply_limits(alert=True)
+        WAKE.set()
     if d.get("accept_name"):
         it["ref_name"] = it.get("name", "")
         it["next_at"] = 0
@@ -985,6 +1010,11 @@ def act_settings(d):
     for k in ("persistent", "watchdog"):
         if k in d:
             s[k] = bool(d[k])
+    if "max_price" in d:
+        mp = to_price(d["max_price"]) if d["max_price"] not in (None, "") else None
+        s["max_price"] = mp if mp and mp > 0 else None
+        reapply_limits(alert=True)
+        WAKE.set()
     if "repeat_every" in d:
         s["repeat_every"] = max(2, min(120, int(d["repeat_every"])))
     if "repeat_max" in d:
