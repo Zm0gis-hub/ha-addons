@@ -22,7 +22,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import radar  # noqa: E402
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 PORT = int(os.environ.get("PORT", "8099"))
@@ -257,7 +257,7 @@ def compute(now=None):
     loc = home()
     lat = loc[0]
     if not frames:
-        return {"state": "unavailable", "attrs": {"priezastis": "Nėra radaro kadrų (meteo.lt)"}}
+        return {"state": "unavailable", "attrs": {"priezastis": "Nėra radaro kadrų (meteo.lt)", "friendly_name": "Krituliai", "icon": "mdi:weather-pouring"}}
     t0m, z0 = frames[-1]
     t0 = t0m * 60
     age = (now - t0) / 60
@@ -281,6 +281,11 @@ def compute(now=None):
         judesys = "beveik nejuda"
     else:
         judesys = "judėjimas nenustatytas"
+    if fc[0][0] is None and nodata >= 6:
+        return {"state": "unavailable", "attrs": {
+            "priezastis": "Virš namų nėra radaro duomenų (meteo.lt radaras neveikia arba taisomas)",
+            "radaras_laikas": dt.datetime.fromtimestamp(t0).isoformat(timespec="minutes"),
+            "friendly_name": "Krituliai", "icon": "mdi:weather-pouring"}}
     now_wet = fc[0][0] not in (None, 0.0)
     first = next((k for k, x in enumerate(fc[:13]) if x[0]), None)
     attrs = {

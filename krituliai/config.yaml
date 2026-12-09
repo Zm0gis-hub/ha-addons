@@ -1,5 +1,5 @@
 name: "Krituliai"
-version: "1.0.0"
+version: "1.0.1"
 slug: "krituliai"
 description: "Kritulių prognozė namams artimiausiai valandai pagal meteo.lt radarą ir pranešimai į telefonus"
 arch:
