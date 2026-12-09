@@ -1,5 +1,9 @@
 # Pakeitimai
 
+## 2.3.1
+- **Progos lenta kompiuteryje**: žmonių kortelės ~2× platesnės – vardai ir dovanų pavadinimai telpa visi (ilgi pavadinimai keliami į kitą eilutę).
+- Progos lange nebėra pinigų sumų (nei prie žmonių, nei prie dovanų, nei prie idėjų, nei viršuje „Išleista“). Vietoj jų – daugiau apie pačią dovaną: kategorija, būsena, parduotuvė ir pastaba. Sumos lieka konkretaus žmogaus lange ir statistikoje.
+
 ## 2.3.0
 - 🎄 **Bendros šventės išsiskiria**: Kalėdos, Velykos ir kitos šventės (ne žmogaus gimtadienis) turi lengvą raudonai auksinį gradientą – sąraše „Artėja“, šoninėje juostoje, visose progose, prie dovanų ir idėjų.
 - **Dovanos langas**: viršuje dešinėje **✕** uždarymui; „Ką dovanoti?“ → **Pavadinimas**.

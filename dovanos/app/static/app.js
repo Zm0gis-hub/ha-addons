@@ -312,8 +312,8 @@ function boardCol(o, r, list) {
   const canRemove = r && !(o.kind === 'birthday' && o.person_id === pid);
   return `<div class="bcol" ${r ? `data-col="${pid}"` : ''}>
     <div class="bh ${list.length ? '' : 'none'}">${r ? ava(pid, 'sm') : ''}${r ? `<a class="nm" href="#person/${pid}">${esc(pname(pid))}</a>` : '<span class="nm">Kiti (be gavėjo)</span>'}
-      ${tot ? `<span class="tot">${money(tot)}</span>` : ''}${canRemove ? `<button class="icon-btn" data-rmrec="${r.id}" title="Pašalinti iš šios progos">${IC.x}</button>` : ''}</div>
-    ${list.length ? `<div class="list">${list.map(g => giftLi(g)).join('')}</div>` : ''}
+      ${canRemove ? `<button class="icon-btn" data-rmrec="${r.id}" title="Pašalinti iš šios progos">${IC.x}</button>` : ''}</div>
+    ${list.length ? `<div class="list">${list.map(g => giftLi(g, '', true)).join('')}</div>` : ''}
     ${r ? `<input type="text" class="bq" id="bq-${pid}" data-bq="${pid}" placeholder="+ Dovana, pvz. Knyga 15" autocomplete="off" title="Įrašykite ir spauskite Enter">` : ''}
   </div>`;
 }
@@ -332,8 +332,8 @@ function ideaPanelList(o, recs) {
   const li = c => {
     const i = CL.push(c) - 1, g = c.gifts[0];
     const who = c.pids.map(pname).join(', '), oc = g.cat && g.cat !== ck ? catLabel(g.cat) : '';
-    const meta = [who ? `<i class="who">${esc(who)}</i>` : '', oc ? esc(oc) : '', catChip(g)].filter(Boolean).join(' · ');
-    return `<div class="li ${holGift(g) ? 'hol' : ''}" data-bi="${i}" draggable="true" title="Tempkite į žmogaus stulpelį">${thumb(g.photo)}<div class="grow"><div class="t">${esc(g.title)}${givenIcon(g)}</div><div class="s">${meta}</div></div>${g.price != null ? `<span class="end">${money(g.price)}</span>` : ''}</div>`;
+    const meta = [who ? `<i class="who">${esc(who)}</i>` : '', oc ? esc(oc) : '', catChip(g), g.shop ? esc(g.shop) : ''].filter(Boolean).join(' · ');
+    return `<div class="li ${holGift(g) ? 'hol' : ''}" data-bi="${i}" draggable="true" title="Tempkite į žmogaus stulpelį">${thumb(g.photo)}<div class="grow"><div class="t">${esc(g.title)}${givenIcon(g)}</div><div class="s">${meta}</div>${g.note ? `<div class="nt">${esc(g.note)}</div>` : ''}</div></div>`;
   };
   const a = cs.filter(fits), b = cs.filter(c => !fits(c));
   if (!cs.length) return `<div class="empty small">${q ? 'Nerasta' : 'Idėjų nėra'}</div>`;
@@ -540,7 +540,7 @@ VIEWS.occ = id => {
   const past = date && date < T();
   let h = `<div class="occ-head">
     <div class="d">${date ? `${niceDate(date, true)}${o.kind === 'birthday' ? ageBadge(o.person_id, o.year) : ''} · <span class="${dcls(date)}">${until(date)}</span>` : 'Data nenurodyta'}</div>
-    <div class="m">Išleista <b>${money(sp) || '0 €'}</b>${todo.length ? ` · nupirkti dar ${todo.length}${todoSum ? ` (${moneyShort(todoSum)})` : ''}` : ''}${o.budget ? ` · biudžetas ${moneyShort(o.budget)}${sp > o.budget ? ' <b style="color:var(--danger)">viršytas</b>' : ''}` : ''}</div>
+    <div class="m">${DESK() ? (todo.length ? `Nupirkti dar <b>${todo.length}</b>` : 'Viskas nupirkta') : `Išleista <b>${money(sp) || '0 €'}</b>${todo.length ? ` · nupirkti dar ${todo.length}${todoSum ? ` (${moneyShort(todoSum)})` : ''}` : ''}`}${o.budget ? ` · biudžetas ${moneyShort(o.budget)}${sp > o.budget ? ' <b style="color:var(--danger)">viršytas</b>' : ''}` : ''}</div>
     ${o.budget ? `<div class="bar ${sp > o.budget ? 'over' : ''}"><i style="width:${Math.min(100, sp / o.budget * 100)}%"></i></div>` : ''}
   </div>`;
   if (o.notes) h += `<div class="card pad pre small" style="margin-top:12px">${esc(o.notes)}</div>`;
@@ -639,11 +639,14 @@ function pickIdeaSheet(o, pid) {
 
 // dovanos eilutė su apvalia varnele: pažymėta = nupirkta
 const DONE = ['bought', 'given'];
-function giftLi(g, sub) {
+// board = kompiuterio progos lenta: be kainos, pavadinimas visas, po juo – daugiau apie dovaną (pastaba)
+function giftLi(g, sub, board) {
   const done = DONE.includes(g.status);
   const stTxt = { bought: 'Nupirkta', given: '🎁 Įteikta' }[g.status] || '';
   const who = !g.person_id && g.recipient_text ? g.recipient_text : g.person_id && !S.recipients.some(r => r.occasion_id === g.occasion_id && r.person_id === g.person_id) ? pname(g.person_id) : '';
   const line = [catChip(g), ...[sub, who, stTxt, g.shop].filter(Boolean).map(esc)].join(' · ');
+  if (board) return `<div class="li gift-li bli ${done ? 'done' : ''} ${holGift(g) ? 'hol' : ''}" data-gift="${g.id}"><button class="chk ${done ? 'on' : ''}" data-st="${g.id}" aria-label="${done ? 'Nuimti žymę „nupirkta“' : 'Pažymėti „nupirkta“'}">${IC.check}</button>${thumb(g.photo)}
+    <div class="grow"><div class="t">${esc(g.title)}${g.url ? ' <span class="small">🔗</span>' : ''}</div><div class="s">${line}</div>${g.note ? `<div class="nt">${esc(g.note)}</div>` : ''}</div></div>`;
   return `<div class="li gift-li ${done ? 'done' : ''} ${holGift(g) ? 'hol' : ''}" data-gift="${g.id}"><button class="chk ${done ? 'on' : ''}" data-st="${g.id}" aria-label="${done ? 'Nuimti žymę „nupirkta“' : 'Pažymėti „nupirkta“'}">${IC.check}</button>${thumb(g.photo)}
     <div class="grow"><div class="t">${esc(g.title)}${g.url ? ' <span class="small">🔗</span>' : ''}</div><div class="s">${line}</div></div>
     <span class="end">${money(g.price)}</span></div>`;
