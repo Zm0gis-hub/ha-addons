@@ -1,5 +1,8 @@
 # Pakeitimai
 
+## 1.0.2
+- Radaro vaizdas aplink namus rodomas ir tada, kai virš namų duomenų nėra (matosi, kur radaras neveikia).
+
 ## 1.0.1
 - Kai virš namų nėra radaro duomenų (meteo.lt radaras neveikia ar taisomas), jutiklis tampa „nepasiekiamas“ ir orų kortelė rodo įprastą prognozę, o ne klaidingą „be kritulių“.
 

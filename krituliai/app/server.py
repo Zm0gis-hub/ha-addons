@@ -22,7 +22,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import radar  # noqa: E402
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 PORT = int(os.environ.get("PORT", "8099"))
@@ -271,6 +271,7 @@ def compute(now=None):
     rad = float(OPT["spindulys_km"])
     leads = [age + 5 * k for k in range(13)]  # nuo dabar kas 5 min. (+ 60 min.)
     fc = radar.forecast(z0, lat, v, leads, radius_km=rad, thr=thr)
+    RUNTIME["preview"] = radar.preview_png(z0, lat, v, radius_km=rad)
     juosta = [x[0] if x[0] is not None else 0.0 for x in fc[:12]]
     nodata = sum(1 for x in fc[:12] if x[0] is None)
     temp = temperature()
@@ -323,7 +324,6 @@ def compute(now=None):
     if nodata >= 6:
         attrs["detales"] += " · dalies radaro duomenų trūksta"
     attrs["atnaujinta"] = dt.datetime.fromtimestamp(now).isoformat(timespec="seconds")
-    RUNTIME["preview"] = radar.preview_png(z0, lat, v, radius_km=rad)
     return {"state": state, "attrs": attrs, "now_wet": now_wet}
 
 
