@@ -1,0 +1,38 @@
+name: "Krituliai"
+version: "1.0.0"
+slug: "krituliai"
+description: "Kritulių prognozė namams artimiausiai valandai pagal meteo.lt radarą ir pranešimai į telefonus"
+arch:
+  - aarch64
+  - amd64
+  - armv7
+init: true
+startup: application
+boot: auto
+ingress: true
+ingress_port: 8099
+panel_icon: "mdi:weather-pouring"
+panel_title: "Krituliai"
+panel_admin: false
+homeassistant_api: true
+options:
+  spindulys_km: 2
+  jautrumas_dbz: 7
+  pranesimai: true
+  pranesti_likus_min: 30
+  pranesimu_tarpas_min: 60
+  telefonai: []
+  temperaturos_jutiklis: "sensor.meteo_lt_salos_temperature"
+  paspaudus_atidaryti: "/namai-skydelis/orai-bandymas"
+schema:
+  spindulys_km: "float(0.5,10)"
+  jautrumas_dbz: "int(2,30)"
+  pranesimai: "bool"
+  pranesti_likus_min: "int(5,60)"
+  pranesimu_tarpas_min: "int(15,360)"
+  telefonai:
+    - "str"
+  temperaturos_jutiklis: "str?"
+  paspaudus_atidaryti: "str?"
+  platuma: "float?"
+  ilguma: "float?"

@@ -10,6 +10,7 @@ Paprastos lietuviškos programos (priedai), veikiančios Home Assistant viduje. 
 | 🎁 **Dovanos** | Dovanų idėjos, progos (Kalėdos, gimtadieniai, šventės), gavėjai, išlaidos ir istorija |
 | 🎮 **Sekiklis** | Seka, kada prekė atsiras parduotuvėse (Gameroom, Senukai…), ir iškart praneša į visus telefonus |
 | 💧 **Sveikata** | Galvos skausmų (migrenos) dienoraštis su ataskaita gydytojui ir išgerto vandens sekimas; kiekvienam savo profilis |
+| 🌧️ **Krituliai** | Ar per artimiausią valandą lis ar snigs namuose (pagal meteo.lt radarą), jutiklis orų kortelei ir pranešimas į telefonus |
 
 ## Įdiegimas
 
@@ -24,4 +25,4 @@ Aplanke `laikrodis-sveikata/` – Wear OS programėlė ir ciferblatas **Sveikata
 
 Išsamios instrukcijos – kiekvienos programos skirtuke **Dokumentacija**.
 
-Veikia su Raspberry Pi (aarch64, armv7) ir kompiuteriais (amd64). Programos naudoja tik standartinę Python biblioteką.
+Veikia su Raspberry Pi (aarch64, armv7) ir kompiuteriais (amd64). Programos naudoja tik standartinę Python biblioteką (Krituliai – dar numpy ir Pillow radaro vaizdui apdoroti).

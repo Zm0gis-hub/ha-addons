@@ -1,0 +1,27 @@
+configuration:
+  spindulys_km:
+    name: Spindulys aplink namus (km)
+    description: Kokiu atstumu nuo namų krintantys krituliai laikomi „virš namų“.
+  jautrumas_dbz:
+    name: Jautrumas (dBZ)
+    description: "Nuo kokio radaro atspindžio laikoma krituliais. 7 – įskaitant labai silpnus (žiemą tinka sniegui), 12–18 – tik aiškūs krituliai."
+  pranesimai:
+    name: Pranešimai į telefonus
+  pranesti_likus_min:
+    name: Pranešti, kai iki kritulių liko (min)
+  pranesimu_tarpas_min:
+    name: Ne dažniau kaip kas (min)
+  telefonai:
+    name: Telefonai
+    description: "Tuščia – visi telefonai su HA programėle (be laikrodžių). Arba įrašykite, pvz., mobile_app_cph2653."
+  temperaturos_jutiklis:
+    name: Temperatūros jutiklis
+    description: Pagal jį rašoma lietus, šlapdriba ar sniegas.
+  paspaudus_atidaryti:
+    name: Paspaudus pranešimą atidaryti
+    description: Skydelio kelias, pvz. /namai-skydelis/orai-bandymas.
+  platuma:
+    name: Platuma (nebūtina)
+    description: Tuščia – imama iš HA namų zonos.
+  ilguma:
+    name: Ilguma (nebūtina)

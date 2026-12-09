@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Krituliai</title>
+<style>
+:root{--bg:#eef3f8;--card:#fff;--ink:#1d2733;--muted:#6b7887;--line:#dce4ec;--accent:#1e88e5;--accent-ink:#fff;--chip:#e6edf4;--ok:#2e7d32;--danger:#c62828;--radius:14px}
+@media (prefers-color-scheme:dark){:root{--bg:#121518;--card:#1c2025;--ink:#e7edf3;--muted:#98a4b1;--line:#2c333b;--accent:#4fc3f7;--accent-ink:#06202e;--chip:#262c33;--ok:#81c784;--danger:#ef9a9a}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.4;padding-bottom:30px}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:6px;padding:8px 12px;background:var(--bg);border-bottom:1px solid var(--line)}
+header h1{font-size:20px;margin:0;flex:1}
+.ib{border:0;background:transparent;width:42px;height:42px;border-radius:10px;font-size:21px;cursor:pointer;color:var(--ink)}
+.ib:active{background:var(--chip)}.spin{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+main{max-width:640px;margin:0 auto;padding:10px;display:flex;flex-direction:column;gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px}
+.m{color:var(--muted);font-size:13px}
+h2{font-size:13px;color:var(--muted);font-weight:600;margin:0 0 8px;text-transform:uppercase;letter-spacing:.04em}
+.now{display:flex;gap:12px;align-items:center}.now .e{font-size:34px;line-height:1}.now b{font-size:18px;font-weight:600;display:block}
+.strip{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;height:12px;margin-top:12px}.strip i{border-radius:3px;background:rgba(127,127,127,.18)}
+.ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:3px}
+.map{display:block;width:100%;max-width:320px;aspect-ratio:1;margin:0 auto;border-radius:10px;background:#26292e;image-rendering:pixelated}
+.row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line)}.row:first-of-type{border-top:0}
+.row span:last-child{text-align:right;font-weight:600}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:11px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer;width:100%;margin-top:10px}
+.btn.p{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+ul{margin:4px 0 0;padding-left:18px}li{margin:3px 0}
+.err{color:var(--danger)}.ok{color:var(--ok)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;max-width:90%;display:none}
+</style>
+</head>
+<body>
+<header><h1>🌧️ Krituliai</h1><button class="ib" id="rf" title="Atnaujinti dabar">⟳</button></header>
+<main>
+  <section class="card" id="now"><div class="m">Kraunama…</div></section>
+  <section class="card"><h2>Radaras aplink namus (90 × 90 km)</h2>
+    <img class="map" id="map" alt="Radaras">
+    <p class="m" style="margin:8px 0 0">Baltas ratas – namai ir tikrinamas spindulys. Mėlyna rodyklė rodo, iš kur slenka krituliai (kelias per 30 min.). Pilki apskritimai – 10, 25 ir 40 km.</p>
+  </section>
+  <section class="card" id="set"></section>
+  <section class="card" id="log"></section>
+  <section class="card"><h2>Tikslumo ribos</h2><ul class="m">
+    <li>Prognozė patikima maždaug 1 valandai į priekį. Kuo toliau, tuo mažiau tiksli.</li>
+    <li>Numatomi tik jau esantys krituliai, kurie slenka link namų. Vietoje atsirandančių (pvz. vasaros liūčių) radaras iš anksto neparodo.</li>
+    <li>Žiemą silpnas sniegas radare gali visai nesimatyti arba atrodyti silpnesnis, nei yra.</li>
+    <li>meteo.lt kadrai vėluoja apie 15 min. Tai jau įskaičiuota: laikas skaičiuojamas nuo dabar.</li>
+    <li>Kai meteo.lt radarai neveikia, jutiklis tampa „nepasiekiamas“, o orų kortelė rodo prognozę.</li>
+  </ul></section>
+  <p class="m" id="foot" style="text-align:center"></p>
+</main>
+<div id="toast"></div>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hm = (t) => new Date(t * 1000).toLocaleTimeString('lt-LT', {hour: '2-digit', minute: '2-digit'});
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',3500);}
+function draw(s){
+  const a = s.attrs || {};
+  if (!s.state) {
+    $('#now').innerHTML = `<div class="m">${s.error ? '<span class="err">' + esc(s.error) + '</span>' : 'Laukiama pirmo radaro kadro…'}</div>`;
+  } else if (s.state === 'unavailable') {
+    $('#now').innerHTML = `<div class="now"><div class="e">📡</div><div><b>Radaro duomenų nėra</b><div class="m">${esc(a.priezastis || '')}</div></div></div>`;
+  } else {
+    const j = Array.isArray(a.juosta) ? a.juosta : [];
+    $('#now').innerHTML = `<div class="now"><div class="e">${esc(a.emoji || '🌧️')}</div><div><b>${esc(s.state)}</b><div class="m">${esc(a.detales || '')}</div></div></div>
+      <div class="strip">${j.map((v) => `<i style="${v > 0.15 ? `background:rgba(79,195,247,${(0.35 + 0.65 * Math.min(1, v)).toFixed(2)})` : ''}"></i>`).join('')}</div>
+      <div class="ticks"><span>dabar</span><span>+30</span><span>+60 min</span></div>
+      <div class="m" style="margin-top:8px">Radaro kadras ${esc((a.radaras_laikas || '').slice(11, 16))} (vėluoja ${esc(a.radaras_veluoja_min)} min.) · kadrų judėjimui: ${esc(a.kadrai)} · patikimumas ${Math.round((a.patikimumas || 0) * 100)} %</div>`;
+  }
+  $('#map').src = 'api/preview.png?t=' + Date.now();
+  const o = s.options || {};
+  const tel = (s.targets || []).map((p) => p.replace('mobile_app_', '')).join(', ') || '<span class="err">nerasta</span>';
+  $('#set').innerHTML = `<h2>Nustatymai</h2>
+    <div class="row"><span>Tikrinamas spindulys aplink namus</span><span>${esc(o.spindulys_km)} km</span></div>
+    <div class="row"><span>Jautrumas (nuo kiek dBZ laikoma krituliais)</span><span>${esc(o.jautrumas_dbz)} dBZ</span></div>
+    <div class="row"><span>Pranešimai į telefonus</span><span>${o.pranesimai ? 'įjungti' : 'išjungti'}</span></div>
+    <div class="row"><span>Pranešti, kai iki kritulių liko</span><span>≤ ${esc(o.pranesti_likus_min)} min</span></div>
+    <div class="row"><span>Ne dažniau kaip</span><span>kas ${esc(o.pranesimu_tarpas_min)} min</span></div>
+    <div class="row"><span>Telefonai</span><span>${tel}</span></div>
+    <div class="row"><span>Lietus ar sniegas – pagal</span><span>${esc(o.temperaturos_jutiklis || '—')}</span></div>
+    <div class="row"><span>Paspaudus pranešimą atidaroma</span><span>${esc(o.paspaudus_atidaryti || '—')}</span></div>
+    <p class="m" style="margin:8px 0 0">Keisti: <b>Nustatymai → Programėlės → Krituliai → Konfigūracija</b>, po to <b>Perkrauti</b>.</p>
+    <button class="btn p" id="test">🔔 Siųsti bandomąjį pranešimą</button>`;
+  $('#test').onclick = async () => {
+    const r = await (await fetch('api/test', {method: 'POST'})).json();
+    toast(r.ok ? `Išsiųsta į ${r.ok} tel.` : 'Nepavyko: ' + (r.errors || [r.error]).join('; '));
+    draw(r.state || s);
+  };
+  const lg = s.notify_log || [];
+  $('#log').innerHTML = `<h2>Paskutiniai pranešimai</h2>` + (lg.length ? lg.map((n) =>
+    `<div class="row"><span>${esc(n.title)}<div class="m">${esc(n.msg)}</div>${n.err ? `<div class="m err">${esc(n.err)}</div>` : ''}</span><span class="m">${new Date(n.t * 1000).toLocaleString('lt-LT', {month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'})}<br>${n.ok} tel.</span></div>`).join('')
+    : '<div class="m">Dar nebuvo.</div>');
+  $('#foot').textContent = `Krituliai ${s.version} · atnaujinta ${s.last_run ? hm(s.last_run) : '—'} · duomenys: meteo.lt radarai`;
+}
+async function load(){ try { draw(await (await fetch('api/state')).json()); } catch (e) { $('#now').innerHTML = '<div class="err">Nepavyko pasiekti priedo</div>'; } }
+$('#rf').onclick = async () => { $('#rf').classList.add('spin'); try { draw(await (await fetch('api/refresh', {method: 'POST'})).json()); } finally { $('#rf').classList.remove('spin'); } };
+load(); setInterval(load, 60000);
+</script>
+</body>
+</html>
