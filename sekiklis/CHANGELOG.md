@@ -1,5 +1,9 @@
 # Pakeitimai
 
+## 1.6.0
+- 🇪🇪 **Gameroom Estija** – juodas pultelis (praneša kaip ir kitos parduotuvės).
+- 🇸🇪 **Webhallen Švedija** – juodas pultelis, įjungtas „👁 Tik stebėti“: į Lietuvą jie nesiunčia, bet jų papildymas – ženklas, kad greitai papildys ir kitur. Likučiai imami iš Webhallen sąsajos, kaina rodoma eurais (apytiksliai).
+
 ## 1.5.0
 - 💶 **Kaina – dešinėje, didelė ir ryški**, kaip parduotuvėje (vietoj 🛒 mygtuko). Žalia – galima pirkti, oranžinė – per brangu.
 - Kai prekės nėra, rodoma pilka perbraukta **„buvo“ kaina** – iškart matosi, kad tai ne dabartinė kaina.

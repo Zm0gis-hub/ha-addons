@@ -39,7 +39,7 @@ SUPERVISOR_TOKEN = os.environ.get("SUPERVISOR_TOKEN", "")
 HA_HOST = os.environ.get("SEKIKLIS_HA_HOST", "supervisor")
 HA_PORT = int(os.environ.get("SEKIKLIS_HA_PORT", "80"))
 ACTION_PREFIX = "SEKIKLIS_"
-VERSION = "1.4.0"
+VERSION = "1.6.0"
 LOCK = threading.RLock()
 WAKE = threading.Event()
 
@@ -77,6 +77,12 @@ SEED_V2 = [
     "https://www.verkkokauppa.com/en/product/1073438/Sony-Dualsense-GTA-VI-Limited-Edition-game-controller-black",
     "https://www.amazon.de/dp/B0HHS4DKRM",
 ]
+# 1.6: Gameroom Estija (juodas) ir Webhallen Švedija (juodas, tik stebėjimui – ženklas apie naują siuntą)
+SEED_V4 = [
+    ("https://gameroom.ee/et/playstation-puldid/products/sony-playstation-dualsense-gta-vi-black-limited-29720", "alert"),
+    ("https://www.webhallen.com/se/product/401730-Sony-DualSense-Tradlos-Handkontroll-Grand-Theft-Auto-VI-Limited-Edition-Svart", "watch"),
+]
+SEK_EUR = 0.09  # apytikslis kursas kainai rodyti eurais
 SEARCH_SEED = [
     "https://www.senukai.lt/paieska?q=dualsense%20gta%20vi",
     "https://www.varle.lt/search/?q=dualsense%20gta",
@@ -201,6 +207,12 @@ def migrate():
             if it.get("max_price") in (90.0, 100.0):
                 it["max_price"] = None
         STATE["seed_version"] = 3
+    if STATE.get("seed_version", 0) < 4:
+        have = {it["url"] for it in STATE["items"]}
+        for u, mode in SEED_V4:
+            if u not in have:
+                STATE["items"].append(new_item(u, mode=mode))
+        STATE["seed_version"] = 4
     reapply_limits()
 
 
@@ -248,7 +260,8 @@ def load_state():
 SHOPS = {"gameroom.lt": "Gameroom", "senukai.lt": "Senukai", "1a.lt": "1A", "pigu.lt": "Pigu",
          "varle.lt": "Varle", "topocentras.lt": "Topocentras", "euronics.lt": "Euronics",
          "kilobaitas.lt": "Kilobaitas", "elektromarkt.lt": "Elektromarkt", "amazon.de": "Amazon.de 🇩🇪",
-         "verkkokauppa.com": "Verkkokauppa 🇫🇮"}
+         "verkkokauppa.com": "Verkkokauppa 🇫🇮", "gameroom.ee": "Gameroom 🇪🇪", "gameroom.lv": "Gameroom 🇱🇻",
+         "webhallen.com": "Webhallen 🇸🇪"}
 TRACKING = re.compile(r"^(_gl|_ga|utm_.*|gclid|fbclid|gad_source|srsltid|mc_.*|yclid)$", re.I)
 
 
@@ -441,8 +454,39 @@ def is_blocked(code, html):
             or "/errors/validateCaptcha" in html[:60000] or "Robot Check" in head)
 
 
+def check_webhallen(it):
+    """Webhallen puslapis kraunamas JavaScript'u – likučius imam iš jų viešos sąsajos /api/product/<id>."""
+    m = re.search(r"/product/(\d+)", it["url"])
+    if not m:
+        return "error", "Nerastas Webhallen prekės numeris nuorodoje", None, None
+    code, body, _ = fetch(f"https://www.webhallen.com/api/product/{m.group(1)}")
+    it["http"] = code
+    if is_blocked(code, body):
+        return "blocked", "Parduotuvė blokuoja automatinį tikrinimą (apsauga nuo botų)", None, None
+    if code >= 400:
+        return "error", f"Parduotuvė atsakė klaida {code}", None, None
+    p = (json.loads(body) or {}).get("product") or {}
+    stock = p.get("stock") or {}
+    web = stock.get("web") or 0
+    shops = sum(v for k, v in stock.items() if k.isdigit() and isinstance(v, int))
+    pr = (p.get("price") or {})
+    price = to_price(pr.get("price"))
+    if price and (pr.get("currency") or "SEK") == "SEK":
+        price = round(price * SEK_EUR, 2)
+    name = p.get("name") or ""
+    if web > 0:
+        return "in", "", name, price
+    note = f"Internetu nėra; fizinėse parduotuvėse Švedijoje – {shops} vnt." if shops else ""
+    return "out", note, name, price
+
+
 def check_item(it):
     url = it["url"]
+    if host_of(url) == "webhallen.com":
+        try:
+            return check_webhallen(it)
+        except Exception as e:  # noqa
+            return "error", f"Nepavyko pasiekti: {e}", None, None
     try:
         code, html, final = fetch(url)
         it["http"] = code
