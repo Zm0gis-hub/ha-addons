@@ -314,7 +314,7 @@ function boardCol(o, r, list) {
     <div class="bh ${list.length ? '' : 'none'}">${r ? ava(pid, 'sm') : ''}${r ? `<a class="nm" href="#person/${pid}">${esc(pname(pid))}</a>` : '<span class="nm">Kiti (be gavėjo)</span>'}
       ${canRemove ? `<button class="icon-btn" data-rmrec="${r.id}" title="Pašalinti iš šios progos">${IC.x}</button>` : ''}</div>
     ${list.length ? `<div class="list">${list.map(g => giftLi(g, '', true)).join('')}</div>` : ''}
-    ${r ? `<input type="text" class="bq" id="bq-${pid}" data-bq="${pid}" placeholder="+ Dovana, pvz. Knyga 15" autocomplete="off" title="Įrašykite ir spauskite Enter">` : ''}
+    ${r ? `<input type="text" class="bq" id="bq-${pid}" data-bq="${pid}" placeholder="+ Pridėti dovaną" autocomplete="off" title="Įrašykite ir spauskite Enter">` : ''}
   </div>`;
 }
 // maža ikona prie idėjos, jei tokia dovana jau buvo dovanota (užvedus – kam ir kada)

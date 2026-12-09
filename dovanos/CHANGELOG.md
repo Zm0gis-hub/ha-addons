@@ -1,5 +1,8 @@
 # Pakeitimai
 
+## 2.3.2
+- Progos lentoje eilutė **„+ Pridėti dovaną“** (buvo „+ Dovana, pvz. Knyga 15“) – pasvirusiu šriftu. Įrašant tekstas tampa įprastas, Enter – įrašo dovaną.
+
 ## 2.3.1
 - **Progos lenta kompiuteryje**: žmonių kortelės ~2× platesnės – vardai ir dovanų pavadinimai telpa visi (ilgi pavadinimai keliami į kitą eilutę).
 - Progos lange nebėra pinigų sumų (nei prie žmonių, nei prie dovanų, nei prie idėjų, nei viršuje „Išleista“). Vietoj jų – daugiau apie pačią dovaną: kategorija, būsena, parduotuvė ir pastaba. Sumos lieka konkretaus žmogaus lange ir statistikoje.

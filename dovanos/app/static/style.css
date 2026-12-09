@@ -434,7 +434,9 @@ details.more[open] summary { margin-bottom: 4px; }
   .bcol .th { width: 30px; height: 30px; }
   .bcol input.bq { display: block; width: 100%; min-height: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; padding: 10px 12px; font-size: 14.5px; color: var(--ink); }
   .bcol .bh + input.bq { border-top: 0; }
-  .bcol input.bq::placeholder { color: var(--accent); opacity: .85; }
+  .bcol input.bq::placeholder { color: var(--accent); opacity: .85; font-style: italic; }
+  .bcol input.bq { font-style: italic; }
+  .bcol input.bq:focus { font-style: normal; }
   .bcol input.bq:focus { background: var(--accent-soft); }
   .add-col { min-height: 88px; border: 1.5px dashed var(--line); background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
   .add-col:hover { color: var(--accent); border-color: var(--accent); }
