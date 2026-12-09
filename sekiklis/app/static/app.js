@@ -78,17 +78,21 @@ function healthIssues() {
 
 function renderHealth() {
   const { bad, warn } = healthIssues();
-  const el = $('#health');
+  const el = $('#health'), low = $('#health-ok');
   const phones = S.targets.length ? S.targets.map(phoneName).join(', ') : '—';
+  // viršuje – tik kai kažkas neveikia; kai viskas gerai – maža eilutė apačioje
   if (bad.length) {
     el.innerHTML = `<div class="card health bad"><span class="dot">🔴</span><div><b>Pranešimai gali neveikti</b>
       <ul>${bad.concat(warn).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></div>`;
+    low.innerHTML = '';
   } else if (warn.length) {
-    el.innerHTML = `<div class="card health warn"><span class="dot">🟡</span><div><b>Veikia, bet patikrink</b>
-      <ul>${warn.map(x => `<li>${esc(x)}</li>`).join('')}</ul><div class="small muted" style="margin-top:4px">Pranešimai: ${esc(phones)}</div></div></div>`;
+    el.innerHTML = '';
+    low.innerHTML = `<div class="hl warn"><span>🟡 <b>Veikia, bet patikrink:</b> ${warn.map(esc).join(' ')}</span>
+      <span class="muted">Pranešimai: ${esc(phones)}</span></div>`;
   } else {
-    el.innerHTML = `<div class="card health"><span class="dot">🟢</span><div><b>Viskas veikia</b>
-      <span class="small muted">Pranešimai: ${esc(phones)} · bandyta ${esc(ago(Date.parse(S.health.last_test) / 1000))}</span></div></div>`;
+    el.innerHTML = '';
+    low.innerHTML = `<div class="hl"><span>🟢 <b>Viskas veikia</b></span>
+      <span class="muted">Pranešimai: ${esc(phones)} · bandyta ${esc(ago(Date.parse(S.health.last_test) / 1000))}</span></div>`;
   }
 }
 
@@ -98,12 +102,20 @@ function sortKey(it) {
   return (it.enabled ? 0 : 10) + (order[it.status] ?? 5);
 }
 
+// kaina dešinėje kaip parduotuvėje: esama – didelė ir ryški; kai prekės nėra – pilka „buvo“
+function priceHtml(it) {
+  if (it.price == null) return '<div class="price none">—</div>';
+  const [eur, ct] = it.price.toFixed(2).split('.');
+  const num = `${eur}<small>,${ct} €</small>`;
+  if (AVAIL.includes(it.status)) return `<div class="price now ${it.status === 'pricey' ? 'wr' : ''}">${num}</div>`;
+  return `<div class="price was"><span class="lbl">buvo</span><s>${num}</s></div>`;
+}
+
 function itemHtml(it) {
   const st = STATUS[it.status] || STATUS.unknown;
   const checking = S.checking === it.id;
   const lim = it.max_price || S.settings.max_price;
-  const meta = [euro(it.price),
-    checking ? 'tikrinama…' : ago(it.checked_at), it.enabled ? '' : 'sustabdyta'].filter(Boolean).join(' · ');
+  const meta = [checking ? 'tikrinama…' : ago(it.checked_at), it.enabled ? '' : 'sustabdyta'].filter(Boolean).join(' · ');
   let note = '';
   if (it.probe === 'blocked') note = '🛡️ Paskutinį kartą parduotuvė užblokavo – rodoma ankstesnė būsena';
   else if (it.probe === 'error') note = '⚠️ Paskutinis tikrinimas nepavyko – rodoma ankstesnė būsena';
@@ -117,7 +129,7 @@ function itemHtml(it) {
     <div class="body"><div class="name">${colour(it)}${tag}${esc(title(it))}</div>
       <div class="st"><span class="pill">${esc(st.pill)}</span><span class="meta">${esc(meta)}</span></div>
       ${note ? `<div class="note">${esc(note)}</div>` : ''}</div>
-    <a class="go" href="${esc(it.url)}" target="_blank" rel="noopener" title="Atidaryti parduotuvėje" aria-label="Atidaryti parduotuvėje">🛒</a></div>`;
+    ${priceHtml(it)}</div>`;
 }
 
 // ------------------------------------------------------------ paskutiniai atsiradimai
@@ -335,7 +347,7 @@ function settingsSheet() {
 
 // ------------------------------------------------------------ įvykiai
 $('#stats').onclick = e => { const r = e.target.closest('.ev'); if (r) itemSheet(+r.dataset.id); };
-$('#list').onclick = e => { if (e.target.closest('a.go')) return; const c = e.target.closest('.item'); if (c) itemSheet(+c.dataset.id); };
+$('#list').onclick = e => { const c = e.target.closest('.item'); if (c) itemSheet(+c.dataset.id); };
 $('#btn-settings').onclick = settingsSheet;
 $('#btn-check').onclick = () => act('check_now').then(() => toast('Tikrinama visa…'));
 $('#add').onsubmit = async e => {

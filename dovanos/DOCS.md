@@ -40,14 +40,14 @@ Apačioje trys skiltys (kompiuteryje – meniu kairėje):
 Viršuje dešinėje: **paieška** („Ar jau dovanojom?“) ir **⋮ meniu** – Visos progos, Reikia nupirkti, Statistika, Nustatymai.
 
 **Progos langas** – kiekvienas gavėjas su savo dovanomis.
-- **Apskritimas** prie dovanos – pažymėtas reiškia „nupirkta“. Paspaudus dar kartą žymė nuimama. Užsakyta, supakuota, įteikta – atidarius dovaną.
+- **Apskritimas** prie dovanos – pažymėtas reiškia „nupirkta“. Paspaudus dar kartą žymė nuimama. „Įteikta“ – atidarius dovaną.
 - **+ Pridėti dovaną** – atsidaro dovanos langas, gavėjas ir proga jau pažymėti. **💡 Iš idėjų** toje pačioje eilutėje – pasirinkti iš laukiančių idėjų.
 - Viršuje filtras **Visi / Nupirkti / Be dovanos** – greitai matyti, ko dar trūksta.
 - **+ Pridėti žmogų ar grupę** – apačioje; **✕** prie vardo – pašalinti iš šios progos (gimtadienio žmogaus pašalinti negalima).
 - **Pieštukas** viršuje – biudžetas, pastabos, trynimas.
 - Kuriant naujų metų Kalėdas (ar kitą šventę), gavėjai nukopijuojami iš praėjusių metų.
 
-**+ Idėja** (apačioje dešinėje) – nauja idėja: **Ką dovanoti?**, **Kam?** (nebūtina; rodomi dažniausi, kiti – **Kiti…**; galima pažymėti kelis) ir **Kada tiktų?** (pvz. tik Kalėdoms, be metų). Galima įklijuoti ir parduotuvės nuorodą – pavadinimas, kaina ir nuotrauka užsipildo patys (jei parduotuvė leidžia). **Sąrašas** – daug idėjų iš karto. Žmonių skiltyje tas pats mygtukas yra **+ Žmogus**.
+**+ Idėja** (apačioje dešinėje) – nauja idėja: **Pavadinimas**, **Kam?** (nebūtina; rodomi dažniausi, kiti – **Kiti…**; galima pažymėti kelis) ir **Kada tiktų?** (pvz. tik Kalėdoms, be metų) ir **Kategorija** (Maistas, Kosmetika, Kuponas… – galima kelias arba nė vienos, tada rodomas „-“). Galima įklijuoti ir parduotuvės nuorodą – pavadinimas, kaina ir nuotrauka užsipildo patys (jei parduotuvė leidžia). **Sąrašas** – daug idėjų iš karto. Žmonių skiltyje tas pats mygtukas yra **+ Žmogus**.
 
 Paspaudus idėją – ją galima pataisyti, pakeisti gavėjus, o **→ Proga** – pridėti prie konkrečios progos (tada pasirenkami ir metai).
 
@@ -73,7 +73,7 @@ Paspaudus idėją – ją galima pataisyti, pakeisti gavėjus, o **→ Proga** �
 **Progos langas** – kaip lentelėje: kiekvienam gavėjui kortelė su dovanomis ir suma.
 - **＋ Dovana** – atsidaro įprastas dovanos langas, kuriame gavėjas ir proga jau pažymėti: įrašote, kas, (nebūtina) kaina, parduotuvė, ir **Išsaugoti**.
 - **💡 Iš idėjų** – parodo šio žmogaus laukiančias idėjas (ir „nežinia kam“). Paspaudus idėja priskiriama šiai progai. Skaičius ant mygtuko – kiek idėjų laukia būtent šiam žmogui.
-- **Būsena** – paspauskite ženkliuką kairėje: 🛒 Reikia nupirkti → ✓ Nupirkta → 🎀 Supakuota → 🎁 Įteikta (ties „Įteikta“ sustoja). 📦 Užsakyta ir grąžinimas atgal – dovanos lange. Sumoje skaičiuojama viskas, kas nebe „Reikia nupirkti“.
+- **Būsena** – paspauskite ženkliuką kairėje: 💡 Idėja → ✓ Nupirkta → 🎁 Įteikta (ties „Įteikta“ sustoja). Grąžinimas atgal – dovanos lange. Sumoje skaičiuojama viskas, kas nebe „Reikia nupirkti“.
 - **📥 Gauta šia proga** – kas ir nuo ko gauta.
 - Paspaudus dovaną – visi laukai: kam, proga, kaina, parduotuvė, nuoroda, pastaba.
 - **＋ Gavėjas** (virš kortelių) – pridėti žmogų ar grupę (naujai – pažymėkite „Tai grupė“). ✕ kortelėje – pašalinti (gimtadienio žmogaus pašalinti negalima). Dovanos be konkretaus gavėjo rodomos kortelėje **Kiti**.

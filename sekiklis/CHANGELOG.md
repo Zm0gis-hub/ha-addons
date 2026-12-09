@@ -1,5 +1,12 @@
 # Pakeitimai
 
+## 1.5.0
+- 💶 **Kaina – dešinėje, didelė ir ryški**, kaip parduotuvėje (vietoj 🛒 mygtuko). Žalia – galima pirkti, oranžinė – per brangu.
+- Kai prekės nėra, rodoma pilka perbraukta **„buvo“ kaina** – iškart matosi, kad tai ne dabartinė kaina.
+- Parduotuvę atidarysite paspaudę ant prekės → „🛒 Atidaryti parduotuvėje“.
+- „Nėra“ plytelės – ryškiau raudonos, nebesupainiosite su „Per brangu“.
+- „Viskas veikia“ perkelta į apačią mažu užrašu. Viršuje rodoma tik tada, kai kažkas neveikia.
+
 ## 1.4.0
 - 💸 **Viena kainos riba visoms prekėms** (⚙️ Nustatymai, iš anksto 100 €) – galioja ir juodiems, ir baltiems, ir paieškoje rastiems. Atskirų ribų kiekvienai prekei nebereikia.
 - Pakeitus ribą, prekės persirikiuoja iškart: jei riba pakelta ir prekė dabar tinka – iškart „YRA!“ ir pranešimas, nelaukiant kito tikrinimo.

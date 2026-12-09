@@ -60,13 +60,14 @@ TABLES = {
     "members": ["group_id", "person_id"],
     "occasions": ["kind", "title", "year", "date", "person_id", "budget", "notes"],
     "recipients": ["occasion_id", "person_id", "pos"],
-    "gifts": ["title", "person_id", "recipient_text", "occasion_id", "cat", "shop", "price", "url", "note", "status", "pos", "photo"],
+    "gifts": ["title", "person_id", "recipient_text", "occasion_id", "cat", "shop", "price", "url", "note", "status", "pos", "photo", "tags"],
     # gautos dovanos: kas, nuo ko (person_id), kokia proga (nebūtina)
     "received": ["title", "person_id", "occasion_id", "note", "photo", "price"],
 }
 NUMERIC = {"is_group", "group_id", "birth_year", "archived", "pos", "year", "person_id", "budget", "occasion_id", "price"}
 KINDS = {"christmas", "birthday", "easter", "mother", "father", "midsummer", "valentine", "other"}
-STATUSES = ("idea", "ordered", "bought", "wrapped", "given")
+STATUSES = ("idea", "bought", "given")
+OLD_STATUS = {"ordered": "bought", "wrapped": "bought"}  # nuo 2.3.0 šių būsenų nebėra
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
@@ -89,7 +90,7 @@ NEW_COLUMNS = {
     "people": {"color": "TEXT DEFAULT ''", "birth_year": "INTEGER", "is_group": "INTEGER DEFAULT 0",
                "profile": "TEXT DEFAULT '{}'"},
     # idėjai tinkanti proga be metų, pvz. „christmas||“ (tas pats raktas kaip JS catKey)
-    "gifts": {"cat": "TEXT DEFAULT ''", "photo": "TEXT DEFAULT ''"},
+    "gifts": {"cat": "TEXT DEFAULT ''", "photo": "TEXT DEFAULT ''", "tags": "TEXT DEFAULT ''"},
 }
 
 DEFAULT_SETTINGS = {
@@ -144,6 +145,7 @@ def init_db():
             for c, typ in cols.items():
                 if c not in have:
                     DB.execute(f"ALTER TABLE {t} ADD COLUMN {c} {typ}")
+        DB.execute("UPDATE gifts SET status='bought' WHERE status IN ('ordered','wrapped')")
         if meta_get("version") is None:
             meta_set("version", 1)
         s = meta_get("settings") or {}
@@ -217,7 +219,12 @@ def clean_row(t, row):
         elif c == "date":
             v = clean_date(v)
         elif c == "status":
+            v = OLD_STATUS.get(v, v)
             v = v if v in STATUSES else "idea"
+        elif c == "tags":
+            # dovanos kategorijos (Maistas, Kosmetika…), saugomos kableliais
+            items = v if isinstance(v, list) else str(v or "").split(",")
+            v = ",".join(dict.fromkeys(x.strip()[:40] for x in items if str(x).strip()))
         elif c == "photo":
             v = v if isinstance(v, str) and re.match(r"^[0-9a-f]{32}\.(jpg|png|webp)$", v) else ""
         elif c == "profile":
@@ -504,6 +511,7 @@ def act_restore(d):
         for r in d.get(t) or []:
             cc = ["id"] + [c for c in cols + extra if c in r]
             DB.execute(f"INSERT INTO {t}({', '.join(cc)}) VALUES({', '.join('?' * len(cc))})", [r.get(c) for c in cc])
+    DB.execute("UPDATE gifts SET status='bought' WHERE status IN ('ordered','wrapped')")
     if isinstance(d.get("settings"), dict):
         meta_set("settings", {**DEFAULT_SETTINGS, **d["settings"]})
 

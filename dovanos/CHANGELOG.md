@@ -1,5 +1,13 @@
 # Pakeitimai
 
+## 2.3.0
+- 🎄 **Bendros šventės išsiskiria**: Kalėdos, Velykos ir kitos šventės (ne žmogaus gimtadienis) turi lengvą raudonai auksinį gradientą – sąraše „Artėja“, šoninėje juostoje, visose progose, prie dovanų ir idėjų.
+- **Dovanos langas**: viršuje dešinėje **✕** uždarymui; „Ką dovanoti?“ → **Pavadinimas**.
+- 🏷 **Kategorija** (Maistas, Kosmetika, Kuponas, Drabužiai, Knyga…) – toje pačioje eilutėje kaip Proga ir Metai. Galima pažymėti kelias arba nė vienos (tada visur rodomas „-“), galima įrašyti savo naują. Kategorija rodoma sąrašuose ir idėjų lentelėje (naujas stulpelis).
+- Būsenos supaprastintos: **💡 Idėja → ✓ Nupirkta → 🎁 Įteikta**. „Užsakyta“ ir „Supakuota“ pašalintos – tokios dovanos automatiškai tapo „Nupirkta“.
+- Progos lenta kompiuteryje: žmogaus vardas rodomas visas (nebenukerpamas), užrašo „Be dovanos“ nebėra.
+- Idėjų skydelyje grupės **„Šiai progai“** ir **„Kitos idėjos“** išryškintos juosta per visą plotį su kiekiu; gavėjų vardai – pasvirai; prie idėjos maža 🎁 ikona, jei tokia dovana jau buvo dovanota (užvedus pele – kam ir kada).
+
 ## 2.2.0
 - **Idėjos kompiuteryje – keliais stulpeliais.** Viršuje dešinėje pasirinkite **Stulpeliai 1 · 2 · 3 · 4** (numatyta 2). Pasirinkimas įsimenamas. Plačiame ekrane ~75 idėjos telpa be slinkimo.
 - Lentelėje atsirado **vertikalūs skirtukai** tarp Idėja, Kam, Kada tiktų ir kitų stulpelių.

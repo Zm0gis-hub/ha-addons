@@ -27,15 +27,23 @@ const KINDS = {
 const HOLIDAYS = ['christmas', 'easter', 'mother', 'father', 'midsummer', 'valentine'];
 const STATUS = {
   idea: { icon: '💡', name: 'Idėja' },
-  ordered: { icon: '📦', name: 'Užsakyta' },
   bought: { icon: '✓', name: 'Nupirkta' },
-  wrapped: { icon: '🎀', name: 'Supakuota' },
   given: { icon: '🎁', name: 'Įteikta' },
 };
 // paspaudus ženkliuką – kitas žingsnis; ties „Įteikta“ sustoja (atgal – tik dovanos lange)
-const NEXT_STATUS = { idea: 'bought', ordered: 'bought', bought: 'wrapped', wrapped: 'given' };
+const NEXT_STATUS = { idea: 'bought', bought: 'given' };
 // progai priskirta, bet nenupirkta dovana – „🛒 Reikia nupirkti“; 💡 – tik laukiančios idėjos
 const TODO = { icon: '🛒', name: 'Reikia nupirkti' };
+// dovanos kategorijos (ką dovanojam): kelios arba nė vienos – tada rodomas „-“
+const GCATS = ['Maistas', 'Kosmetika', 'Kuponas', 'Drabužiai', 'Knyga', 'Žaislas', 'Namams', 'Technika', 'Patirtis'];
+const tagsOf = g => String(g?.tags || '').split(',').map(x => x.trim()).filter(Boolean);
+const allTags = () => [...new Set([...GCATS, ...S.gifts.flatMap(tagsOf)])];
+const tagsTxt = g => tagsOf(g).join(', ') || '-';
+const catChip = g => `<span class="gcat ${tagsOf(g).length ? '' : 'none'}">${esc(tagsTxt(g))}</span>`;
+// bendra šventė (Kalėdos, Velykos…), ne žmogaus gimtadienis – lengvas gradientas visur
+const holKind = k => !!k && k !== 'birthday' && !!KINDS[k];
+const holOcc = o => !!o && holKind(o.kind);
+const holGift = g => g.occasion_id ? holOcc(I.occasions?.[g.occasion_id]) : holKind(String(g.cat || '').split('|')[0]);
 const stOf = g => g.occasion_id && g.status === 'idea' ? TODO : (STATUS[g.status] || STATUS.idea);
 const stName = (k, inOcc) => inOcc && k === 'idea' ? TODO : STATUS[k];
 // pastelinės žmonių (pusių) spalvos
@@ -284,7 +292,7 @@ function sideEvents() {
   const cur = route[0] === 'occ' ? +route[1] : null;
   box.innerHTML = ev.length ? `<div class="side-h">Artėja</div>` + ev.map((e, i) => {
     const st = occStatus(e.occ, e.kind, e.person_id || e.occ?.person_id);
-    return `<div class="sev ${e.occ && e.occ.id === cur ? 'on' : ''}" data-sev="${i}" role="button" tabindex="0">${calTile(e.date)}
+    return `<div class="sev ${e.occ && e.occ.id === cur ? 'on' : ''} ${holKind(e.kind) ? 'hol' : ''}" data-sev="${i}" role="button" tabindex="0">${calTile(e.date)}
       <span class="grow"><span class="t">${esc(eventName(e))}</span><span class="s">${until(e.date)}${st.todo ? ` · <b class="todo">nupirkti ${st.todo}</b>` : ''}</span></span></div>`;
   }).join('') : '';
   if ($('.sev.on', box)) $('#tabs a[data-tab="occs"]')?.classList.remove('on');  // atidaryta proga jau pažymėta „Artėja“ sąraše
@@ -304,10 +312,16 @@ function boardCol(o, r, list) {
   const canRemove = r && !(o.kind === 'birthday' && o.person_id === pid);
   return `<div class="bcol" ${r ? `data-col="${pid}"` : ''}>
     <div class="bh ${list.length ? '' : 'none'}">${r ? ava(pid, 'sm') : ''}${r ? `<a class="nm" href="#person/${pid}">${esc(pname(pid))}</a>` : '<span class="nm">Kiti (be gavėjo)</span>'}
-      <span class="tot">${list.length ? (tot ? money(tot) : '') : 'Be dovanos'}</span>${canRemove ? `<button class="icon-btn" data-rmrec="${r.id}" title="Pašalinti iš šios progos">${IC.x}</button>` : ''}</div>
+      ${tot ? `<span class="tot">${money(tot)}</span>` : ''}${canRemove ? `<button class="icon-btn" data-rmrec="${r.id}" title="Pašalinti iš šios progos">${IC.x}</button>` : ''}</div>
     ${list.length ? `<div class="list">${list.map(g => giftLi(g)).join('')}</div>` : ''}
     ${r ? `<input type="text" class="bq" id="bq-${pid}" data-bq="${pid}" placeholder="+ Dovana, pvz. Knyga 15" autocomplete="off" title="Įrašykite ir spauskite Enter">` : ''}
   </div>`;
+}
+// maža ikona prie idėjos, jei tokia dovana jau buvo dovanota (užvedus – kam ir kada)
+const GIFT_IC = svg('<rect x="3.5" y="9" width="17" height="11.5" rx="1.5"/><path d="M2.5 9h19M12 9v11.5M12 9c-1.5-4-6-4.5-6-2s4 2 6 2c2 0 6 .5 6-2s-4.5-2-6 2"/>', 1.8);
+function givenIcon(g) {
+  const u = usesOf(g).filter(x => DONE.includes(x.status));
+  return u.length ? ` <span class="given-ic" title="${esc('Jau dovanota: ' + u.map(useTxt).join('; '))}">${GIFT_IC}</span>` : '';
 }
 // idėjų skydelis dešinėje: pirmiau – šios progos gavėjų ir šiai šventei tinkančios
 function ideaPanelList(o, recs) {
@@ -317,13 +331,14 @@ function ideaPanelList(o, recs) {
   const fits = c => c.pids.some(p => rp.has(p)) || c.gifts[0].cat === ck;
   const li = c => {
     const i = CL.push(c) - 1, g = c.gifts[0];
-    const meta = [c.pids.map(pname).join(', '), g.cat && g.cat !== ck ? catLabel(g.cat) : ''].filter(Boolean).join(' · ');
-    return `<div class="li" data-bi="${i}" draggable="true" title="Tempkite į žmogaus stulpelį">${thumb(g.photo)}<div class="grow"><div class="t">${esc(g.title)}</div>${meta ? `<div class="s">${esc(meta)}</div>` : ''}</div>${g.price != null ? `<span class="end">${money(g.price)}</span>` : ''}</div>`;
+    const who = c.pids.map(pname).join(', '), oc = g.cat && g.cat !== ck ? catLabel(g.cat) : '';
+    const meta = [who ? `<i class="who">${esc(who)}</i>` : '', oc ? esc(oc) : '', catChip(g)].filter(Boolean).join(' · ');
+    return `<div class="li ${holGift(g) ? 'hol' : ''}" data-bi="${i}" draggable="true" title="Tempkite į žmogaus stulpelį">${thumb(g.photo)}<div class="grow"><div class="t">${esc(g.title)}${givenIcon(g)}</div><div class="s">${meta}</div></div>${g.price != null ? `<span class="end">${money(g.price)}</span>` : ''}</div>`;
   };
   const a = cs.filter(fits), b = cs.filter(c => !fits(c));
   if (!cs.length) return `<div class="empty small">${q ? 'Nerasta' : 'Idėjų nėra'}</div>`;
-  return (a.length ? `<div class="lbl-s">Šiai progai</div><div class="list">${a.map(li).join('')}</div>` : '')
-    + (b.length ? `<div class="lbl-s">${a.length ? 'Kitos idėjos' : 'Idėjos'}</div><div class="list">${b.map(li).join('')}</div>` : '');
+  return (a.length ? `<div class="ip-g">Šiai progai <span>${a.length}</span></div><div class="list">${a.map(li).join('')}</div>` : '')
+    + (b.length ? `<div class="ip-g">${a.length ? 'Kitos idėjos' : 'Idėjos'} <span>${b.length}</span></div><div class="list">${b.map(li).join('')}</div>` : '');
 }
 // idėja nutempta į žmogaus stulpelį: jo (ar be gavėjo) kopija perkeliama į progą, kitaip sukuriama nauja
 async function takeIdea(c, o, pid) {
@@ -335,7 +350,7 @@ async function takeIdea(c, o, pid) {
     await saveRow('gifts', { id: own.id, occasion_id: o.id, person_id: pid });
     undo = () => saveRow('gifts', prev);
   } else {
-    const r = await saveRow('gifts', { title: g0.title, price: g0.price, shop: g0.shop, url: g0.url, note: g0.note, photo: g0.photo || '', cat: g0.cat || '', status: 'idea', occasion_id: o.id, person_id: pid });
+    const r = await saveRow('gifts', { title: g0.title, price: g0.price, shop: g0.shop, url: g0.url, note: g0.note, photo: g0.photo || '', cat: g0.cat || '', tags: g0.tags || '', status: 'idea', occasion_id: o.id, person_id: pid });
     undo = () => delRow('gifts', r.id);
   }
   toast(`${g0.title} → ${pname(pid)}`, { label: 'Atšaukti', fn: undo }, 4000);
@@ -423,7 +438,7 @@ VIEWS.soon = () => {
   const big = ev.find(e => e.kind !== 'birthday');
   if (big) {
     const st = occStatus(big.occ, big.kind);
-    h += `<div class="card hero" data-i="${ev.indexOf(big)}">
+    h += `<div class="card hero hol" data-i="${ev.indexOf(big)}">
       <div class="k">Artimiausia šventė</div>
       <div class="n">${KINDS[big.kind].icon} ${esc(eventName(big))}</div>
       <div class="d">${until(big.date)} · ${niceDate(big.date)}</div>
@@ -434,7 +449,7 @@ VIEWS.soon = () => {
   h += ev.length ? `<div class="card list">${ev.map((e, i) => {
     const pid = e.person_id || e.occ?.person_id, st = occStatus(e.occ, e.kind, pid);
     const age = e.kind === 'birthday' ? ageTxt(pid, e.year) : '';
-    return `<div class="li" data-i="${i}">${evIcon(e)}
+    return `<div class="li ${holKind(e.kind) ? 'hol' : ''}" data-i="${i}">${evIcon(e)}
       <div class="grow"><div class="t">${esc(eventName(e))}</div><div class="s">${age ? age + ' · ' : ''}${esc(st.txt)}</div></div>
       <div class="end"><b class="${dcls(e.date)}">${until(e.date)}</b>${niceDate(e.date)}</div></div>`;
   }).join('')}</div>` : `<div class="card empty">Artimiausiu metu progų nėra.<br><span class="small">Gimtadienius įrašykite skiltyje „Žmonės“.</span></div>`;
@@ -449,7 +464,7 @@ VIEWS.soon = () => {
 // Vienodos laukiančios idėjos (tas pats pavadinimas, kaina, parduotuvė, nuoroda, pastaba) rodomos kaip viena su keliais vardais.
 // Kiekvienam gavėjui lieka atskiras įrašas – priskyrus vieno progai, kitiems idėja lieka.
 let CL = [];
-const ideaKey = g => [g.title, g.price ?? '', g.shop, g.url, g.note, g.cat].map(x => String(x ?? '').trim().toLowerCase()).join('|');
+const ideaKey = g => [g.title, g.price ?? '', g.shop, g.url, g.note, g.cat, g.tags].map(x => String(x ?? '').trim().toLowerCase()).join('|');
 function clusters(list) {
   const m = new Map();
   for (const g of list) { const k = ideaKey(g); if (!m.has(k)) m.set(k, []); m.get(k).push(g); }
@@ -463,9 +478,9 @@ function ideaLi(c, skipPid, noCat) {
   const others = skipPid ? c.pids.filter(x => x !== skipPid) : null;
   const who = skipPid === -1 ? '' : others ? (others.length ? 'taip pat: ' + others.map(pname).join(', ') : '') : c.pids.map(x => pname(x)).join(', ');
   const uses = usesOf(g), cat = !noCat && g.cat ? catLabel(g.cat) : '';
-  const meta = [cat, who, g.shop].filter(Boolean).join(' · ');
-  return `<div class="li" data-c="${i}">${thumb(g.photo)}
-    <div class="grow"><div class="t">${esc(g.title)}${g.url ? ' <span class="small">🔗</span>' : ''}</div>${meta ? `<div class="s">${esc(meta)}</div>` : ''}${usedLine(uses)}</div>
+  const meta = [catChip(g), cat ? esc(cat) : '', who ? `<i class="who">${esc(who)}</i>` : '', esc(g.shop || '')].filter(Boolean).join(' · ');
+  return `<div class="li ${holGift(g) ? 'hol' : ''}" data-c="${i}">${thumb(g.photo)}
+    <div class="grow"><div class="t">${esc(g.title)}${g.url ? ' <span class="small">🔗</span>' : ''}</div><div class="s">${meta}</div>${usedLine(uses)}</div>
     ${g.price != null ? `<span class="end">${money(g.price)}</span>` : ''}</div>`;
 }
 function bindIdeaLis(root = view) {
@@ -476,7 +491,7 @@ const ideaSheet = c => giftSheet(c.gifts[0], { person_ids: [...c.pids] }, true, 
 // gavėjų keitimas idėjai: nuimtiems kopija ištrinama, naujiems – sukuriama su tais pačiais laukais
 async function setClusterPeople(c, pids, common) {
   const g0 = c.gifts[0];
-  common = common || { title: g0.title, price: g0.price, shop: g0.shop, url: g0.url, note: g0.note, cat: g0.cat || '', photo: g0.photo || '', status: 'idea' };
+  common = common || { title: g0.title, price: g0.price, shop: g0.shop, url: g0.url, note: g0.note, cat: g0.cat || '', tags: g0.tags || '', photo: g0.photo || '', status: 'idea' };
   const want = pids.length ? pids : [null];
   const keep = c.gifts.filter(x => want.includes(x.person_id));
   for (const x of c.gifts) if (!keep.includes(x)) await api('api/do/delete', { t: 'gifts', id: x.id });
@@ -623,14 +638,14 @@ function pickIdeaSheet(o, pid) {
 }
 
 // dovanos eilutė su apvalia varnele: pažymėta = nupirkta
-const DONE = ['bought', 'wrapped', 'given'];
+const DONE = ['bought', 'given'];
 function giftLi(g, sub) {
   const done = DONE.includes(g.status);
-  const stTxt = { ordered: '📦 Užsakyta', bought: 'Nupirkta', wrapped: '🎀 Supakuota', given: '🎁 Įteikta' }[g.status] || '';
+  const stTxt = { bought: 'Nupirkta', given: '🎁 Įteikta' }[g.status] || '';
   const who = !g.person_id && g.recipient_text ? g.recipient_text : g.person_id && !S.recipients.some(r => r.occasion_id === g.occasion_id && r.person_id === g.person_id) ? pname(g.person_id) : '';
-  const line = [sub, who, stTxt, g.shop].filter(Boolean).join(' · ');
-  return `<div class="li gift-li ${done ? 'done' : ''}" data-gift="${g.id}"><button class="chk ${done ? 'on' : ''}" data-st="${g.id}" aria-label="${done ? 'Nuimti žymę „nupirkta“' : 'Pažymėti „nupirkta“'}">${IC.check}</button>${thumb(g.photo)}
-    <div class="grow"><div class="t">${esc(g.title)}${g.url ? ' <span class="small">🔗</span>' : ''}</div>${line ? `<div class="s">${esc(line)}</div>` : ''}</div>
+  const line = [catChip(g), ...[sub, who, stTxt, g.shop].filter(Boolean).map(esc)].join(' · ');
+  return `<div class="li gift-li ${done ? 'done' : ''} ${holGift(g) ? 'hol' : ''}" data-gift="${g.id}"><button class="chk ${done ? 'on' : ''}" data-st="${g.id}" aria-label="${done ? 'Nuimti žymę „nupirkta“' : 'Pažymėti „nupirkta“'}">${IC.check}</button>${thumb(g.photo)}
+    <div class="grow"><div class="t">${esc(g.title)}${g.url ? ' <span class="small">🔗</span>' : ''}</div><div class="s">${line}</div></div>
     <span class="end">${money(g.price)}</span></div>`;
 }
 function bindGiftRows(root) {
@@ -765,13 +780,14 @@ function giftSheet(g, preset = {}, _, cluster) {
   const pids = [...(preset.person_ids || (g.person_id ? [g.person_id] : []))];
   const uses = !isNew && ideaMode ? usesOf(g) : [];
   const more = g.price != null || g.shop || g.url || g.note || g.photo;
-  openSheet(`<h3>${isNew ? (g.occasion_id ? 'Nauja dovana' : 'Nauja idėja') : ideaMode ? 'Idėja' : 'Dovana'}</h3>
+  const tags = tagsOf(g);
+  openSheet(`<div class="sheet-h"><h3>${isNew ? (g.occasion_id ? 'Nauja dovana' : 'Nauja idėja') : ideaMode ? 'Idėja' : 'Dovana'}</h3><button type="button" class="icon-btn sheet-x" data-close title="Uždaryti" aria-label="Uždaryti">${IC.x}</button></div>
     <div class="fgrid">
-      <label class="field full"><span>Ką dovanoti?</span><input type="text" id="g-title" value="${esc(g.title)}" ${isNew && !g.title ? 'autofocus' : ''} placeholder="pvz. Šilko pagalvės užvalkalas"></label>
+      <label class="field full"><span>Pavadinimas</span><input type="text" id="g-title" value="${esc(g.title)}" ${isNew && !g.title ? 'autofocus' : ''} placeholder="pvz. Šilko pagalvės užvalkalas"></label>
       <div class="field full"><span class="lbl-s">Kam?</span><div id="g-multi">${multiPeopleChips(pids)}</div></div>
-      ${ideaMode ? `<div class="full">${catSelectHtml('g', g.cat, pids)}</div>`
-        : occPickHtml('g', I.occasions[g.occasion_id] ? { cat: catKey(I.occasions[g.occasion_id]), year: I.occasions[g.occasion_id].year } : {}, pids)}
-      ${ideaMode ? '' : `<div class="full"><div class="seg st5" id="g-status">${Object.keys(STATUS).map(k => { const s = stName(k, true); return `<button type="button" data-s="${k}" class="${k === status ? 'on' : ''}"><span>${s.icon}</span>${s.name}</button>`; }).join('')}</div></div>`}
+      ${ideaMode ? `<div class="full tri two">${catSelectHtml('g', g.cat, pids)}${tagPickHtml('g', tags)}</div>`
+        : `<div class="full tri">${occPickHtml('g', I.occasions[g.occasion_id] ? { cat: catKey(I.occasions[g.occasion_id]), year: I.occasions[g.occasion_id].year } : {}, pids)}${tagPickHtml('g', tags)}</div>`}
+      ${ideaMode ? '' : `<div class="full"><div class="seg st5" id="g-status">${Object.keys(STATUS).map(k => { const s = STATUS[k]; return `<button type="button" data-s="${k}" class="${k === status ? 'on' : ''}"><span>${s.icon}</span>${s.name}</button>`; }).join('')}</div></div>`}
       <details class="full more" ${more ? 'open' : ''}><summary>Kaina, parduotuvė, nuoroda, nuotrauka, pastaba</summary>
         <div class="fgrid" style="margin-top:10px">
           <label class="field"><span>Kaina, €</span><input type="text" inputmode="decimal" id="g-price" value="${g.price != null ? fmtNum(g.price) : ''}"></label>
@@ -786,6 +802,8 @@ function giftSheet(g, preset = {}, _, cluster) {
     <div class="sheet-actions">${isNew ? '<button class="btn" data-x>Atšaukti</button>' : '<button class="btn danger" data-del>Ištrinti</button>'}
       ${!isNew && ideaMode ? '<button class="btn" data-occ>→ Proga</button>' : ''}<button class="btn primary" data-ok>Išsaugoti</button></div>`, el => {
     bindMultiPeople($('#g-multi', el), pids);
+    bindTagPick(el, 'g', tags);
+    $('[data-close]', el).onclick = closeSheet;
     photoField($('#g-photo', el), () => photo, v => photo = v);
     // gimtadienio proga – jei gavėjas nepasirinktas, juo tampa tas žmogus
     const getOcc = ideaMode ? null : bindOccPick(el, 'g', v => { const [kind, pid] = v.split('|'); if (kind === 'birthday' && +pid && !pids.length) $(`#g-multi .chip[data-p="${pid}"]`, el)?.click(); });
@@ -811,7 +829,7 @@ function giftSheet(g, preset = {}, _, cluster) {
       if (!title) return toast('Įrašykite, kas per dovana');
       const occasion_id = ideaMode ? null : await getOcc();
       const row = {
-        title, occasion_id, cat: ideaMode ? $('#g-cat').value : (g.cat || ''), status: ideaMode ? 'idea' : status,
+        title, occasion_id, cat: ideaMode ? $('#g-cat').value : (g.cat || ''), tags: tags.join(','), status: ideaMode ? 'idea' : status,
         price: pnum($('#g-price').value), shop: $('#g-shop').value, url: $('#g-url').value, note: $('#g-note').value, photo,
       };
       closeSheet();
@@ -832,6 +850,30 @@ function giftSheet(g, preset = {}, _, cluster) {
       await load();
     });
   });
+}
+// kategorijų pasirinkimas: išskleidžiamas sąrašas su varnelėmis (galima kelios arba nė vienos)
+function tagPickHtml(id, sel) {
+  return `<div class="field"><span class="lbl-s">Kategorija</span><details class="tagpick" id="${id}-tags"><summary></summary><div class="tp-pop"></div></details></div>`;
+}
+function bindTagPick(el, id, sel) {
+  const d = $(`#${id}-tags`, el), sum = $('summary', d), pop = $('.tp-pop', d);
+  const draw = () => {
+    sum.innerHTML = `<span class="${sel.length ? '' : 'muted'}">${esc(sel.join(', ') || '-')}</span>`;
+    const opts = [...new Set([...allTags(), ...sel])];
+    pop.innerHTML = opts.map(t => `<label class="tp-o"><input type="checkbox" value="${esc(t)}" ${sel.includes(t) ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')
+      + `<div class="tp-new"><input type="text" placeholder="+ Nauja kategorija" autocomplete="off"><button type="button" class="btn small">Pridėti</button></div>`;
+    $$('input[type=checkbox]', pop).forEach(c => c.onchange = () => {
+      const i = sel.indexOf(c.value);
+      if (c.checked && i < 0) sel.push(c.value); else if (!c.checked && i >= 0) sel.splice(i, 1);
+      sum.innerHTML = `<span class="${sel.length ? '' : 'muted'}">${esc(sel.join(', ') || '-')}</span>`;
+    });
+    const inp = $('.tp-new input', pop), add = () => { const v = inp.value.trim().replace(/,/g, ' '); if (!v) return; if (!sel.includes(v)) sel.push(v); draw(); };
+    $('.tp-new button', pop).onclick = add;
+    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); add(); } };
+  };
+  draw();
+  // paspaudus šalia – sąrašas užsidaro
+  el.addEventListener('pointerdown', e => { if (d.open && !d.contains(e.target)) d.open = false; });
 }
 // panaudojimas: proga (rėmelis) + gavėjas (ženkliukas)
 const useTags = x => { const o = I.occasions[x.occasion_id]; return tagO(occTitle(o)) + (x.person_id && !(o.kind === 'birthday' && o.person_id === x.person_id) ? ' ' + tagP(x.person_id) : ''); };
@@ -1012,7 +1054,7 @@ VIEWS.occs = () => {
     if (!arr.length) continue;
     h += `<div class="cat-h">${name}</div><div class="card list">` + arr.map(o => {
       const gifts = giftsOf(o.id), d = occDate(o), st = occStatus(o, o.kind);
-      return `<div class="li" data-o="${o.id}">${o.kind === 'birthday' ? ava(o.person_id) : `<span class="ico">${occIcon(o)}</span>`}
+      return `<div class="li ${holOcc(o) ? 'hol' : ''}" data-o="${o.id}">${o.kind === 'birthday' ? ava(o.person_id) : `<span class="ico">${occIcon(o)}</span>`}
         <div class="grow"><div class="t">${esc(occName(o))}</div><div class="s">${d ? `${niceDate(d)}${o.kind === 'birthday' ? ageBadge(o.person_id, o.year) : ''} · ` : ''}${esc(st.txt)}</div></div>
         <span class="end"><b>${moneyShort(spent(gifts))}</b>${st.todo ? `<span style="color:var(--todo)">nupirkti dar ${st.todo}</span>` : ''}</span></div>`;
     }).join('') + `</div>`;
@@ -1120,22 +1162,23 @@ function ideaTable(list, grouped) {
   else groups.set(null, list);
   const keys = [...groups.keys()].sort((a, b) => (a ? 1 : 0) - (b ? 1 : 0) || lt(catLabel(a), catLabel(b)));
   const gName = k => k ? catLabel(k) : 'Bet kada';
-  const gRow = (k, cont) => `<tr class="it-g"><td colspan="6">${esc(gName(k))}${cont ? ' <span>(tęsinys)</span>' : ` <span>${groups.get(k).length}</span>`}</td></tr>`;
+  const gRow = (k, cont) => `<tr class="it-g"><td colspan="7">${esc(gName(k))}${cont ? ' <span>(tęsinys)</span>' : ` <span>${groups.get(k).length}</span>`}</td></tr>`;
   const row = c => {
     const i = CL.push(c) - 1, g = c.gifts[0], uses = usesOf(g);
     const usedFull = uses.map(useTxt).join('; '), who = c.pids.map(pname).join(', ');
-    return `<tr data-c="${i}"><td class="it-t" title="${esc(g.title)}">${thumb(g.photo)}<span>${esc(g.title)}</span>${g.url ? ' <span class="small">🔗</span>' : ''}</td>
-      <td class="it-p" title="${esc(who)}">${c.pids.map(pid => `<span class="it-who">${ava(pid, 'xs')}${esc(pname(pid))}</span>`).join('')}</td>
+    return `<tr data-c="${i}" class="${holGift(g) ? 'hol' : ''}"><td class="it-t" title="${esc(g.title)}">${thumb(g.photo)}<span>${esc(g.title)}</span>${g.url ? ' <span class="small">🔗</span>' : ''}${givenIcon(g)}</td>
+      <td class="it-p" title="${esc(who)}">${c.pids.map(pid => `<span class="it-who">${ava(pid, 'xs')}<i>${esc(pname(pid))}</i></span>`).join('')}</td>
       <td class="it-c">${g.cat ? esc(catLabel(g.cat)) : '<span class="muted">Bet kada</span>'}</td>
       <td class="it-s" title="${esc(g.shop || '')}">${esc(g.shop || '')}</td>
       <td class="it-u" title="${esc(usedFull)}">${uses.length ? `↺ ${uses.length > 1 ? uses.length + '× · ' : ''}${esc(uses.map(useShort).join(', '))}` : ''}</td>
+      <td class="it-k" title="${esc(tagsTxt(g))}">${esc(tagsTxt(g))}</td>
       <td class="it-m">${money(g.price)}</td></tr>`;
   };
   // eilutės (grupių antraštės + idėjos) dalijamos į N lygių stulpelių; jei grupė tęsiasi kitame – antraštė pakartojama
   const items = [];
   for (const k of keys) { if (grouped) items.push({ k }); groups.get(k).forEach(c => items.push({ k, c })); }
   const n = Math.max(1, Math.min(ideaCols(), Math.ceil(items.length / 6))), per = Math.ceil(items.length / n);
-  const head = `<thead><tr><th>Idėja</th><th>Kam</th><th>Kada tiktų</th><th>Parduotuvė</th><th>Jau dovanota</th><th class="it-m">Kaina</th></tr></thead>`;
+  const head = `<thead><tr><th>Idėja</th><th>Kam</th><th>Kada tiktų</th><th>Parduotuvė</th><th>Jau dovanota</th><th>Kategorija</th><th class="it-m">Kaina</th></tr></thead>`;
   const tables = [];
   for (let s = 0; s < items.length; s += per) {
     const part = items.slice(s, s + per);
