@@ -1,5 +1,9 @@
 # Pakeitimai
 
+## 2.4.0
+- 📅 Naujas skirtukas **Metai** – kaip Excel lapas: pasirenkate metus ir matote, ką kam dovanojote per visas progas. Skyriai **Kalėdos** (kortelė kiekvienam gavėjui + „Extra“), **Gimtadieniai** (su data) ir **Šventinės dienos**. Nupirktos – su varnele ir žaliu fonu; varnelę galima spausti iš karto, paspaudus dovaną – jos langas, paspaudus antraštę – ta proga.
+- ☀️ **Tema**: Nustatymai → Išvaizda → Automatiškai / Šviesi / Tamsi. Įsimenama kiekviename įrenginyje atskirai (pvz. kompiuteryje šviesi, telefone tamsi).
+
 ## 2.3.2
 - Progos lentoje eilutė **„+ Pridėti dovaną“** (buvo „+ Dovana, pvz. Knyga 15“) – pasvirusiu šriftu. Įrašant tekstas tampa įprastas, Enter – įrašo dovaną.
 

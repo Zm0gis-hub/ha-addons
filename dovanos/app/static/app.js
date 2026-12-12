@@ -10,6 +10,26 @@ let S = null;   // visa būsena iš serverio
 let I = {};     // id -> įrašas kiekvienai lentelei
 const UI = (() => { try { return JSON.parse(localStorage.getItem('dovanos_ui') || '{}'); } catch (e) { return {}; } })();
 function saveUI() { try { localStorage.setItem('dovanos_ui', JSON.stringify(UI)); } catch (e) { } }
+// tema: auto (kaip kompiuteris / telefonas), šviesi ar tamsi – įsimenama šiame įrenginyje.
+// Stiliuje tamsi tema aprašyta @media (prefers-color-scheme: dark) blokais – juos įjungiame / išjungiame patys.
+function applyTheme() {
+  const t = UI.theme || 'auto';
+  const walk = rules => { for (const r of rules) {
+    if (r.media && r.cssRules) {
+      if (r._orig === undefined) r._orig = r.media.mediaText;
+      const o = r._orig;
+      if (/prefers-color-scheme/.test(o)) {
+        const rest = o.replace(/\(prefers-color-scheme:\s*\w+\)\s*(and\s*)?/i, '').replace(/\s*and\s*$/i, '').trim();
+        const on = t === 'auto' ? null : (t === 'dark') === /dark/i.test(o);
+        r.media.mediaText = on === null ? o : on ? (rest || 'all') : 'not all';
+      }
+      walk(r.cssRules);
+    }
+  } };
+  for (const sh of document.styleSheets) { try { walk(sh.cssRules); } catch (e) { } }
+  document.documentElement.style.colorScheme = t === 'auto' ? '' : t;
+}
+applyTheme();
 
 const MONTHS_G = ['sausio', 'vasario', 'kovo', 'balandžio', 'gegužės', 'birželio', 'liepos', 'rugpjūčio', 'rugsėjo', 'spalio', 'lapkričio', 'gruodžio'];
 const DAYS = ['sekmadienis', 'pirmadienis', 'antradienis', 'trečiadienis', 'ketvirtadienis', 'penktadienis', 'šeštadienis'];
@@ -271,7 +291,7 @@ function render() {
   $('#fab').hidden = !['soon', 'ideas', 'people', 'person'].includes(name);
   $('#fab-l').textContent = name === 'people' ? 'Žmogus' : 'Idėja';
   view.classList.toggle('wide', ['stats', 'settings', 'merge', 'occs'].includes(name));
-  view.classList.toggle('full', ['occ', 'ideas'].includes(name) && DESK());
+  view.classList.toggle('full', ['occ', 'ideas', 'year'].includes(name) && DESK());
   CL = [];
   VIEWS[name](route[1]);
   sideEvents();
@@ -1042,6 +1062,47 @@ async function assignTo(c, oid) {
 }
 
 // ============================================================ PROGOS
+// ============================================================ METAI – kaip Excel lapas: visi metai vienoje vietoje
+// Kalėdos (kortelė kiekvienam gavėjui + Extra), Gimtadieniai, Šventinės dienos; kortelėje – dovanos su varnele
+const mdOf = d => d ? `${d.slice(5, 7)}-${d.slice(8, 10)}` : '';
+function yearRow(g, who) {
+  const done = DONE.includes(g.status);
+  return `<div class="li gift-li yli ${done ? 'done' : ''}" data-gift="${g.id}"><button class="chk ${done ? 'on' : ''}" data-st="${g.id}" aria-label="Nupirkta">${IC.check}</button>
+    <div class="grow"><span class="t">${esc(g.title)}</span>${who ? ` <i class="who">${esc(who)}</i>` : ''}</div></div>`;
+}
+function yearCard(head, gifts, opts = {}) {
+  return `<div class="ycard ${gifts.length ? '' : 'ynone'}" ${pcSty(opts.pid)}>
+    <a class="yh" ${opts.href ? `href="${opts.href}"` : ''}>${opts.pid ? ava(opts.pid, 'xs') : ''}<span class="nm">${esc(head)}</span>${opts.md ? `<span class="md">${opts.md}</span>` : ''}</a>
+    ${gifts.length ? gifts.map(g => yearRow(g, opts.who ? opts.who(g) : '')).join('') : '<div class="yempty">Dovanų nėra</div>'}</div>`;
+}
+VIEWS.year = () => {
+  setTop('Metai');
+  const years = [...new Set([Y(), ...S.occasions.map(o => o.year)])].sort((a, b) => b - a);
+  const yr = years.includes(UI.year) ? UI.year : Y();
+  const occs = S.occasions.filter(o => o.year === yr).sort((a, b) => (occDate(a) || '9').localeCompare(occDate(b) || '9'));
+  let h = `<div class="chips scroll ytabs">${years.map(y => `<button class="chip ${y === yr ? 'on' : ''} ${y === Y() ? 'cur' : ''}" data-y="${y}">${y}</button>`).join('')}</div>`;
+  const sec = (cls, title, cards) => `<h2 class="ysec ${cls}">${title} ${yr}</h2>` + (cards.length ? `<div class="ygrid">${cards.join('')}</div>` : '<div class="card empty small">Nieko</div>');
+  // Kalėdos
+  const xm = occs.filter(o => o.kind === 'christmas');
+  const xmCards = [];
+  for (const o of xm) {
+    const gifts = giftsOf(o.id), recs = recipientsOf(o.id);
+    for (const r of recs) xmCards.push(yearCard(pname(r.person_id), gifts.filter(g => g.person_id === r.person_id), { pid: r.person_id, href: `#occ/${o.id}`, hol: true }));
+    const extra = gifts.filter(g => !g.person_id || !recs.some(r => r.person_id === g.person_id));
+    xmCards.push(yearCard('Extra', extra, { href: `#occ/${o.id}`, hol: true, who: g => g.person_id ? pname(g.person_id) : g.recipient_text }));
+  }
+  h += sec('xm', '🎄 Kalėdos', xmCards);
+  // Gimtadieniai
+  h += sec('bd', '🎂 Gimtadieniai', occs.filter(o => o.kind === 'birthday').map(o =>
+    yearCard(pname(o.person_id), giftsOf(o.id), { pid: o.person_id, md: mdOf(occDate(o)), href: `#occ/${o.id}`, who: g => g.person_id && g.person_id !== o.person_id ? pname(g.person_id) : '' })));
+  // Šventinės dienos
+  h += sec('hd', '🌷 Šventinės dienos', occs.filter(o => o.kind !== 'christmas' && o.kind !== 'birthday').map(o =>
+    yearCard(`${occIcon(o)} ${occName(o)}`, giftsOf(o.id), { md: mdOf(occDate(o)), href: `#occ/${o.id}`, hol: true, who: g => g.person_id ? pname(g.person_id) : g.recipient_text })));
+  view.innerHTML = h;
+  $$('[data-y]', view).forEach(b => b.onclick = () => { UI.year = +b.dataset.y; saveUI(); render(); });
+  bindGiftRows(view);
+};
+
 VIEWS.occs = () => {
   setTop('Visos progos', `<button class="btn small" id="new-occ">+ Nauja proga</button>`, true);
   const years = [...new Set([Y(), ...S.occasions.map(o => o.year)])].sort((a, b) => b - a);
@@ -1572,6 +1633,9 @@ VIEWS.settings = () => {
   setTop('Nustatymai', '', true);
   const st = S.settings;
   view.innerHTML = `<div class="grid">
+    <div class="card pad stack"><b>Išvaizda</b>
+      <div class="small muted">Tema šiame įrenginyje (kompiuteryje ir telefone galima skirtinga).</div>
+      <div class="seg" id="s-theme">${[['auto', 'Automatiškai'], ['light', '☀️ Šviesi'], ['dark', '🌙 Tamsi']].map(([k, l]) => `<button type="button" data-th="${k}" class="${(UI.theme || 'auto') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
     <div class="card pad stack"><b>Artėjančios progos</b>
       <label class="field"><span>Kiek dienų į priekį rodyti</span><input type="number" id="s-days" value="${st.ahead_days}"></label>
       <div class="small muted">Kurias šventes rodyti (gimtadieniai rodomi visada):</div>
@@ -1595,6 +1659,7 @@ VIEWS.settings = () => {
       <a class="btn" href="api/export" download>💾 Atsisiųsti kopiją</a>
       <input type="file" id="s-rest" accept=".json" hidden><button class="btn danger" id="s-rest-b">♻️ Atkurti iš kopijos</button></div>
   </div>`;
+  $$('[data-th]', view).forEach(b => b.onclick = () => { UI.theme = b.dataset.th; saveUI(); applyTheme(); $$('[data-th]', view).forEach(x => x.classList.toggle('on', x === b)); });
   $('#s-save').onclick = async () => {
     await act('settings_save', { settings: { ahead_days: +$('#s-days').value || 60, holidays: $$('[data-h]', view).filter(c => c.checked).map(c => c.dataset.h) } });
     toast('Išsaugota');
