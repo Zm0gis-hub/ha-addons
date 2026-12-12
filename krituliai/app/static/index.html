@@ -27,6 +27,8 @@ h2{font-size:13px;color:var(--muted);font-weight:600;margin:0 0 8px;text-transfo
 .btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:11px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer;width:100%;margin-top:10px}
 .btn.p{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 ul{margin:4px 0 0;padding-left:18px}li{margin:3px 0}
+.ck{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}.ck:first-of-type{border-top:0}
+.ck input{width:22px;height:22px;accent-color:var(--accent);margin:0}.ck .m{display:block}
 .err{color:var(--danger)}.ok{color:var(--ok)}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;max-width:90%;display:none}
 </style>
@@ -39,6 +41,7 @@ ul{margin:4px 0 0;padding-left:18px}li{margin:3px 0}
     <img class="map" id="map" alt="Radaras">
     <p class="m" style="margin:8px 0 0">Baltas ratas – namai ir tikrinamas spindulys. Mėlyna rodyklė rodo, iš kur slenka krituliai (kelias per 30 min.). Pilki apskritimai – 10, 25 ir 40 km.</p>
   </section>
+  <section class="card" id="pn"></section>
   <section class="card" id="set"></section>
   <section class="card" id="log"></section>
   <section class="card"><h2>Tikslumo ribos</h2><ul class="m">
@@ -71,18 +74,26 @@ function draw(s){
   }
   $('#map').src = 'api/preview.png?t=' + Date.now();
   const o = s.options || {};
-  const tel = (s.targets || []).map((p) => p.replace('mobile_app_', '')).join(', ') || '<span class="err">nerasta</span>';
   $('#set').innerHTML = `<h2>Nustatymai</h2>
     <div class="row"><span>Tikrinamas spindulys aplink namus</span><span>${esc(o.spindulys_km)} km</span></div>
     <div class="row"><span>Jautrumas (nuo kiek dBZ laikoma krituliais)</span><span>${esc(o.jautrumas_dbz)} dBZ</span></div>
-    <div class="row"><span>Pranešimai į telefonus</span><span>${o.pranesimai ? 'įjungti' : 'išjungti'}</span></div>
     <div class="row"><span>Pranešti, kai iki kritulių liko</span><span>≤ ${esc(o.pranesti_likus_min)} min</span></div>
     <div class="row"><span>Ne dažniau kaip</span><span>kas ${esc(o.pranesimu_tarpas_min)} min</span></div>
-    <div class="row"><span>Telefonai</span><span>${tel}</span></div>
     <div class="row"><span>Lietus ar sniegas – pagal</span><span>${esc(o.temperaturos_jutiklis || '—')}</span></div>
     <div class="row"><span>Paspaudus pranešimą atidaroma</span><span>${esc(o.paspaudus_atidaryti || '—')}</span></div>
-    <p class="m" style="margin:8px 0 0">Keisti: <b>Nustatymai → Programėlės → Krituliai → Konfigūracija</b>, po to <b>Perkrauti</b>.</p>
-    <button class="btn p" id="test">🔔 Siųsti bandomąjį pranešimą</button>`;
+    <p class="m" style="margin:8px 0 0">Šiuos keisti: <b>Nustatymai → Programėlės → Krituliai → Konfigūracija</b>, po to <b>Perkrauti</b>.</p>`;
+  const names = s.names || {}, tg = new Set(s.targets || []);
+  const ph = (s.phones || []).map((p) => `<label class="ck"><input type="checkbox" data-p="${esc(p)}" ${tg.has(p) ? 'checked' : ''} ${s.notify_on ? '' : 'disabled'}>
+      <span>${esc(names[p] || p.replace('mobile_app_', ''))}${(names[p] ? '<span class="m">' + esc(p.replace('mobile_app_', '')) + '</span>' : '')}${/wear|watch/.test(p) ? '<span class="m">laikrodis (pranešimą ir taip gauna per telefoną)</span>' : ''}</span></label>`).join('');
+  $('#pn').innerHTML = `<h2>Pranešimai</h2>
+    <label class="ck"><input type="checkbox" id="on" ${s.notify_on ? 'checked' : ''}><span><b>Siųsti pranešimus</b><span class="m">kai iki kritulių liks ≤ ${esc(o.pranesti_likus_min)} min.</span></span></label>
+    <div class="m" style="margin-top:10px">Į kuriuos telefonus siųsti:</div>
+    ${ph || `<div class="m err">${esc(s.phones_err || 'Nerastas nė vienas telefonas su HA programėle')}</div>`}
+    <button class="btn p" id="test" ${tg.size ? '' : 'disabled'}>🔔 Siųsti bandomąjį pranešimą</button>`;
+  const savePh = async (body) => { const r = await (await fetch('api/phones', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})).json(); draw(r); toast('Išsaugota'); };
+  $('#on').onchange = (e) => savePh({notify_on: e.target.checked});
+  document.querySelectorAll('#pn [data-p]').forEach((c) => c.onchange = () =>
+    savePh({selected: [...document.querySelectorAll('#pn [data-p]:checked')].map((x) => x.dataset.p)}));
   $('#test').onclick = async () => {
     const r = await (await fetch('api/test', {method: 'POST'})).json();
     toast(r.ok ? `Išsiųsta į ${r.ok} tel.` : 'Nepavyko: ' + (r.errors || [r.error]).join('; '));

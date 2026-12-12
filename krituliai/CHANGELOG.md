@@ -1,6 +1,7 @@
 # Pakeitimai
 
-## 1.0.3
+## 1.1.0
+- 📱 **Į kuriuos telefonus siųsti – pasirenkama pačiame priede**: atidarykite Krituliai → „Pranešimai“ ir uždėkite ar nuimkite varneles. Ten pat pranešimus galima išjungti visai.
 - Svarbi pataisa: namų vieta radaro vaizde buvo skaičiuojama ~33 km per toli į šiaurę (meteo.lt vaizdas yra Mercator projekcijos). Dabar tikrinama tikroji namų vieta, todėl nebeateis pavėluoti pranešimai „po 25 min“, kai jau sninga.
 
 ## 1.0.2
