@@ -565,3 +565,40 @@ html.modal-open, html.modal-open body { overflow: hidden; overscroll-behavior: n
 .bcol .li .t, .ipanel .li .t { white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
 .bcol .li .s, .ipanel .li .s { white-space: normal; }
 .li .nt { font-size: 12.5px; color: var(--muted); margin-top: 2px; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* ---------- Metai: kaip Excel lapas ---------- */
+.ytabs { margin: 4px 0 6px; }
+h2.ysec { margin: 22px 2px 10px; font-size: 21px; font-weight: 700; }
+h2.ysec.xm { color: #c8403a; } h2.ysec.bd { color: #c0428f; } h2.ysec.hd { color: #3a72c0; }
+@media (prefers-color-scheme: dark) { h2.ysec.xm { color: #ef6b63; } h2.ysec.bd { color: #ea72bd; } h2.ysec.hd { color: #6fa3ef; } }
+.ygrid { display: grid; grid-template-columns: 1fr; gap: 10px; align-items: start; }
+@media (min-width: 700px) { .ygrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .ygrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 14px; } }
+.ycard { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+/* vardo blokas – ryškus: spalvota juosta kairėje, tamsesnis fonas, be gradiento */
+.ycard .yh { display: flex; align-items: center; gap: 8px; padding: 9px 12px; font-weight: 700; font-size: 15.5px; color: var(--ink); text-decoration: none; cursor: pointer;
+  background: color-mix(in srgb, var(--pc, var(--accent)) 16%, var(--card)); border-left: 4px solid var(--pc, var(--accent)); border-bottom: 1px solid color-mix(in srgb, var(--pc, var(--accent)) 35%, var(--line)); }
+.ycard.ynone .yh { border-bottom: 0; }
+.ycard .yh .ysum { font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; margin-left: 6px; }
+.ycard .li.yli .yp { flex: none; font-size: 14px; color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; min-width: 64px; }
+.ycard .yadd { display: flex; align-items: center; border-top: 1px solid var(--line); }
+.ycard.ynone .yadd { border-top: 0; }
+.ycard .yadd input.ypr { flex: 0 0 76px; border-left: 1px solid var(--line); text-align: right; font-style: normal; padding: 8px 10px; }
+.ycard .yadd input { flex: 1; min-width: 0; min-height: 0; border: 0; border-radius: 0; background: transparent; padding: 8px 12px; font-size: 14.5px; font-style: italic; }
+.ycard .yadd input::placeholder { color: var(--accent); opacity: .85; }
+.ycard .yadd input:focus { font-style: normal; background: var(--accent-soft); }
+.ycard .yadd-b { flex: none; width: 36px; height: 34px; border: 0; background: none; color: var(--accent); font-size: 22px; line-height: 1; cursor: pointer; opacity: 0; }
+.ycard .yadd:focus-within .yadd-b, .ycard .yadd:hover .yadd-b { opacity: 1; }
+@media (hover: none) { .ycard .yadd-b { opacity: 1; } }
+.ycard .yh .nm { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ycard .yh .md { font-size: 13px; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ycard .yh:hover .nm { text-decoration: underline; }
+.ycard .ava.xs { flex: none; width: 22px; height: 22px; font-size: 9.5px; }
+.ycard .li.yli { display: flex; align-items: center; gap: 10px; min-height: 0; padding: 6px 12px; border-top: 1px solid var(--line); cursor: pointer; }
+.ycard .yh + .li.yli { border-top: 0; }
+.ycard .li.yli .t { font-size: 14.5px; white-space: normal; overflow-wrap: anywhere; }
+.ycard .li.yli .who { font-size: 12.5px; color: var(--muted); }
+.ycard .li.yli .chk { flex-basis: 22px; height: 22px; }
+.ycard .li.yli.done { background: color-mix(in srgb, #2e9b5f 14%, var(--card)); }
+.ycard .li.yli.done .t { color: var(--ink); }
+.ycard .yempty { padding: 7px 12px 7px 16px; color: var(--muted); font-size: 13px; font-style: italic; }

@@ -29,15 +29,16 @@ Sąsaja viena: kompiuteryje meniu kairėje ir kortelės keliais stulpeliais, tel
 
 ## 3. Kaip naudotis
 
-Apačioje trys skiltys (kompiuteryje – meniu kairėje):
+Apačioje keturios skiltys (kompiuteryje – meniu kairėje):
 
 | Skiltis | Kas ten |
 |---|---|
 | **Šventės** | Viršuje – artimiausia šventė ir kiek gavėjų jau turi dovaną. Žemiau – visos artėjančios progos (gimtadieniai ir įjungtos šventės). Paspaudus – atidaroma proga. Apačioje – **Reikia nupirkti** ir **Visos progos** (ir praėjusių metų). |
 | **Idėjos** | Visos laukiančios idėjos. Viršuje – paieška ir filtrai (pvz. tik Kalėdoms ar tik vienam žmogui). Be filtro idėjos sugrupuotos pagal tai, kada tiktų. Žalia eilutė ↺ rodo, kur ir kam tokia dovana jau panaudota. Mygtukas su lapu viršuje – įklijuoti daug idėjų iš karto. |
 | **Žmonės** | Grupės ir žmonės su gimtadieniais. Žmogaus lange – jo idėjos, dydžiai ir pomėgiai, dovanos per progas ir gautos dovanos. |
+| **Metai** | Kaip Excel lapas: pasirinktų metų Kalėdos (kortelė kiekvienam gavėjui + Extra), Gimtadieniai ir Šventinės dienos – visos dovanos su varnelėmis. |
 
-Viršuje dešinėje: **paieška** („Ar jau dovanojom?“) ir **⋮ meniu** – Visos progos, Reikia nupirkti, Statistika, Nustatymai.
+Viršuje dešinėje: **paieška** („Ar jau dovanojom?“) ir **⋮ meniu** – Visos progos, Reikia nupirkti, Statistika, Nustatymai. Nustatymuose → **Išvaizda** galima pasirinkti šviesią ar tamsią temą (kiekviename įrenginyje atskirai).
 
 **Progos langas** – kiekvienas gavėjas su savo dovanomis.
 - **Apskritimas** prie dovanos – pažymėtas reiškia „nupirkta“. Paspaudus dar kartą žymė nuimama. „Įteikta“ – atidarius dovaną.
