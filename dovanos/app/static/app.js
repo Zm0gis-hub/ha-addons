@@ -1068,12 +1068,13 @@ const mdOf = d => d ? `${d.slice(5, 7)}-${d.slice(8, 10)}` : '';
 function yearRow(g, who) {
   const done = DONE.includes(g.status);
   return `<div class="li gift-li yli ${done ? 'done' : ''}" data-gift="${g.id}"><button class="chk ${done ? 'on' : ''}" data-st="${g.id}" aria-label="Nupirkta">${IC.check}</button>
-    <div class="grow"><span class="t">${esc(g.title)}</span>${who ? ` <i class="who">${esc(who)}</i>` : ''}</div></div>`;
+    <div class="grow"><span class="t">${esc(g.title)}</span>${who ? ` <i class="who">${esc(who)}</i>` : ''}</div><span class="yp">${g.price != null ? money(g.price) : ''}</span></div>`;
 }
 function yearCard(head, gifts, opts = {}) {
   return `<div class="ycard ${gifts.length ? '' : 'ynone'}" ${pcSty(opts.pid)}>
-    <a class="yh" ${opts.href ? `href="${opts.href}"` : ''}>${opts.pid ? ava(opts.pid, 'xs') : ''}<span class="nm">${esc(head)}</span>${opts.md ? `<span class="md">${opts.md}</span>` : ''}</a>
-    ${gifts.length ? gifts.map(g => yearRow(g, opts.who ? opts.who(g) : '')).join('') : '<div class="yempty">Dovanų nėra</div>'}</div>`;
+    <a class="yh" ${opts.href ? `href="${opts.href}"` : ''}>${opts.pid ? ava(opts.pid, 'xs') : ''}<span class="nm">${esc(head)}</span>${opts.md ? `<span class="md">${opts.md}</span>` : ''}<span class="ysum">${money(gifts.reduce((t, g) => t + (g.price || 0), 0)) || '0,00 €'}</span></a>
+    ${gifts.length ? gifts.map(g => yearRow(g, opts.who ? opts.who(g) : '')).join('') : ''}
+    ${opts.oid ? `<div class="yadd"><input type="text" data-yq="${opts.oid}" data-yp="${opts.pid || ''}" placeholder="+ Pridėti dovaną" autocomplete="off" enterkeyhint="done"><button type="button" class="yadd-b" aria-label="Pridėti">+</button></div>` : ''}</div>`;
 }
 VIEWS.year = () => {
   setTop('Metai');
@@ -1087,20 +1088,34 @@ VIEWS.year = () => {
   const xmCards = [];
   for (const o of xm) {
     const gifts = giftsOf(o.id), recs = recipientsOf(o.id);
-    for (const r of recs) xmCards.push(yearCard(pname(r.person_id), gifts.filter(g => g.person_id === r.person_id), { pid: r.person_id, href: `#occ/${o.id}`, hol: true }));
+    for (const r of recs) xmCards.push(yearCard(pname(r.person_id), gifts.filter(g => g.person_id === r.person_id), { pid: r.person_id, oid: o.id, href: `#occ/${o.id}`, hol: true }));
     const extra = gifts.filter(g => !g.person_id || !recs.some(r => r.person_id === g.person_id));
-    xmCards.push(yearCard('Extra', extra, { href: `#occ/${o.id}`, hol: true, who: g => g.person_id ? pname(g.person_id) : g.recipient_text }));
+    xmCards.push(yearCard('Extra', extra, { oid: o.id, href: `#occ/${o.id}`, hol: true, who: g => g.person_id ? pname(g.person_id) : g.recipient_text }));
   }
   h += sec('xm', '🎄 Kalėdos', xmCards);
   // Gimtadieniai
   h += sec('bd', '🎂 Gimtadieniai', occs.filter(o => o.kind === 'birthday').map(o =>
-    yearCard(pname(o.person_id), giftsOf(o.id), { pid: o.person_id, md: mdOf(occDate(o)), href: `#occ/${o.id}`, who: g => g.person_id && g.person_id !== o.person_id ? pname(g.person_id) : '' })));
+    yearCard(pname(o.person_id), giftsOf(o.id), { pid: o.person_id, oid: o.id, md: mdOf(occDate(o)), href: `#occ/${o.id}`, who: g => g.person_id && g.person_id !== o.person_id ? pname(g.person_id) : '' })));
   // Šventinės dienos
   h += sec('hd', '🌷 Šventinės dienos', occs.filter(o => o.kind !== 'christmas' && o.kind !== 'birthday').map(o =>
-    yearCard(`${occIcon(o)} ${occName(o)}`, giftsOf(o.id), { md: mdOf(occDate(o)), href: `#occ/${o.id}`, hol: true, who: g => g.person_id ? pname(g.person_id) : g.recipient_text })));
+    yearCard(`${occIcon(o)} ${occName(o)}`, giftsOf(o.id), { md: mdOf(occDate(o)), oid: o.id, href: `#occ/${o.id}`, hol: true, who: g => g.person_id ? pname(g.person_id) : g.recipient_text })));
   view.innerHTML = h;
   $$('[data-y]', view).forEach(b => b.onclick = () => { UI.year = +b.dataset.y; saveUI(); render(); });
   bindGiftRows(view);
+  // greitas įrašymas: pavadinimas (galima su kaina gale, pvz. „Knyga 15“) → Enter arba „+“
+  $$('.yadd', view).forEach(box => {
+    const inp = $('input', box);
+    const add = async () => {
+      if (!inp.value.trim()) return inp.focus();
+      const oid = +inp.dataset.yq, pid = +inp.dataset.yp || null, { title, price } = boardPrice(inp.value);
+      const past = (occDate(I.occasions[oid]) || '9') < T();
+      inp.value = '';
+      await saveRow('gifts', { title, price, person_id: pid, occasion_id: oid, status: past ? 'given' : 'idea' });
+      $(`.yadd input[data-yq="${oid}"][data-yp="${pid || ''}"]`)?.focus();
+    };
+    inp.onkeydown = e => { if (e.key === 'Escape') { inp.value = ''; inp.blur(); } if (e.key === 'Enter') { e.preventDefault(); add(); } };
+    $('.yadd-b', box).onclick = add;
+  });
 };
 
 VIEWS.occs = () => {
