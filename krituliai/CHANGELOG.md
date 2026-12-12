@@ -1,5 +1,8 @@
 # Pakeitimai
 
+## 1.0.3
+- Svarbi pataisa: namų vieta radaro vaizde buvo skaičiuojama ~33 km per toli į šiaurę (meteo.lt vaizdas yra Mercator projekcijos). Dabar tikrinama tikroji namų vieta, todėl nebeateis pavėluoti pranešimai „po 25 min“, kai jau sninga.
+
 ## 1.0.2
 - Radaro vaizdas aplink namus rodomas ir tada, kai virš namų duomenų nėra (matosi, kur radaras neveikia).
 

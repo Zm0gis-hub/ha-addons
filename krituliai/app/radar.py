@@ -24,15 +24,20 @@ NODATA = 255  # už radarų aprėpties (permatoma)
 KRYPTYS = ["Š", "ŠR", "R", "PR", "P", "PV", "V", "ŠV"]
 
 
+def merc(lat):
+    """Web Mercator Y (meteo.lt vaizdas uždedamas ant Leaflet žemėlapio, todėl eilutės tiesinės Mercator Y)."""
+    return math.log(math.tan(math.pi / 4 + math.radians(lat) / 2))
+
+
 def km_per_px(lat):
-    ky = (N_LAT - S_LAT) / IMG_H * 111.32
     kx = (E_LON - W_LON) / IMG_W * 111.32 * math.cos(math.radians(lat))
+    ky = (merc(N_LAT) - merc(S_LAT)) / IMG_H * math.cos(math.radians(lat)) * 180 / math.pi * 111.32
     return kx, ky
 
 
 def home_px(lat, lon):
     x = (lon - W_LON) / (E_LON - W_LON) * IMG_W
-    y = (N_LAT - lat) / (N_LAT - S_LAT) * IMG_H
+    y = (merc(N_LAT) - merc(lat)) / (merc(N_LAT) - merc(S_LAT)) * IMG_H
     return x, y
 
 
