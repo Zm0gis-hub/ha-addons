@@ -22,7 +22,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import radar  # noqa: E402
 
-VERSION = "1.0.3"
+VERSION = "1.1.0"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 PORT = int(os.environ.get("PORT", "8099"))
@@ -139,13 +139,40 @@ def phones():
     return RUNTIME["phones"]
 
 
+def default_targets(allp):
+    # laikrodžiai pranešimą gauna per telefoną, todėl jų nekartojame
+    return [p for p in allp if not any(w in p for w in ("wear", "watch", "laikrod"))]
+
+
 def targets():
     allp = RUNTIME["phones"] or phones()
+    sel = STATE.get("phones_sel")
+    if sel is not None:  # pasirinkta pačiame priede
+        return [p for p in allp if p in sel]
     chosen = [p.replace("notify.", "") for p in (OPT.get("telefonai") or []) if p]
     if chosen:
         return [p for p in chosen if p in allp] or chosen
-    # visi telefonai; laikrodžiai pranešimą gauna per telefoną, todėl jų nekartojame
-    return [p for p in allp if not any(w in p for w in ("wear", "watch", "laikrod"))]
+    return default_targets(allp)
+
+
+def phone_names():
+    """Gražūs telefonų pavadinimai iš device_tracker (jei yra)."""
+    out = {}
+    if not SUPERVISOR_TOKEN:
+        return out
+    try:
+        for st in ha("GET", "/states") or []:
+            eid = st.get("entity_id", "")
+            if eid.startswith("device_tracker."):
+                out["mobile_app_" + eid.split(".", 1)[1]] = st.get("attributes", {}).get("friendly_name") or ""
+    except Exception:
+        pass
+    return out
+
+
+def notify_on():
+    v = STATE.get("notify_on")
+    return OPT.get("pranesimai") if v is None else v
 
 
 def notify(title, message):
@@ -328,7 +355,7 @@ def compute(now=None):
 
 
 def maybe_notify(res, now):
-    if not OPT.get("pranesimai") or res["state"] == "unavailable":
+    if not notify_on() or res["state"] == "unavailable":
         return
     a = res["attrs"]
     m = a.get("minutes_iki")
@@ -398,7 +425,8 @@ class Handler(BaseHTTPRequestHandler):
         return {"version": VERSION, "state": r.get("state"), "attrs": r.get("attrs", {}),
                 "error": RUNTIME["error"], "last_run": RUNTIME["last_run"], "options": OPT,
                 "frames": [ts_of(t) for t in sorted(RUNTIME["frames"])], "home": home(),
-                "phones": RUNTIME["phones"], "targets": targets(), "phones_err": RUNTIME["phones_err"],
+                "phones": RUNTIME["phones"], "targets": targets(), "names": RUNTIME.get("names", {}),
+                "notify_on": bool(notify_on()), "phones_err": RUNTIME["phones_err"],
                 "notify_log": STATE["notify_log"], "last_notify": STATE["last_notify"], "ha": bool(SUPERVISOR_TOKEN)}
 
     def do_GET(self):
@@ -421,6 +449,15 @@ class Handler(BaseHTTPRequestHandler):
             if path == "api/refresh":
                 run_once()
                 return self.send(200, self.state())
+            if path == "api/phones":
+                n = min(int(self.headers.get("Content-Length") or 0), 20000)
+                d = json.loads(self.rfile.read(n).decode("utf-8") or "{}") if n else {}
+                if "selected" in d:
+                    STATE["phones_sel"] = [str(x) for x in d["selected"] if str(x).startswith("mobile_app_")]
+                if "notify_on" in d:
+                    STATE["notify_on"] = bool(d["notify_on"])
+                save()
+                return self.send(200, self.state())
             if path == "api/test":
                 phones()
                 ok, errs = notify("🌧️ Krituliai po ~25 min",
@@ -434,6 +471,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     log(f"Krituliai {VERSION} paleidžiami")
     phones()
+    RUNTIME["names"] = phone_names()
     log("Telefonai pranešimams:", ", ".join(targets()) or "nėra", RUNTIME["phones_err"])
     threading.Thread(target=loop, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

@@ -24,7 +24,7 @@ Krituliai kas kelias minutes paima **meteo.lt radaro** vaizdą, apskaičiuoja, k
 | Pranešimai | įjungti | Pranešimas į telefonus |
 | Pranešti likus | 30 min | Kada pranešti |
 | Ne dažniau kaip | 60 min | Kad nepranešinėtų kas kelias minutes |
-| Telefonai | visi | Tuščia – visi telefonai su HA programėle (laikrodžiai gauna per telefoną) |
+| Telefonai | visi | Geriau rinktis pačiame priede: Krituliai → „Pranešimai“ (varnelės) |
 | Temperatūros jutiklis | Meteo.lt Salos | Pagal jį rašoma lietus, šlapdriba ar sniegas |
 | Paspaudus atidaryti | /namai-skydelis/orai-bandymas | Kuris skydelis atsidaro paspaudus pranešimą |
 
