@@ -1,5 +1,9 @@
 # Pakeitimai
 
+## 2.4.2
+- **Metai**: greito įrašymo eilutėje atskiras **€** laukelis. Kaip Excel'yje: įrašote pavadinimą → **Tab** (arba paspaudžiate pele ant € laukelio) → kaina → **Enter**. Skaičiai pavadinime nebeverčiami kaina.
+- **Dovanos langas**: viršuje Pavadinimas, Kaina ir Parduotuvė, po jais Idėja / Nupirkta / Įteikta. Kam, proga, kategorija, nuoroda, nuotrauka ir pastaba – išskleidžiamoje dalyje apačioje (naujai idėjai ji atidaryta).
+
 ## 2.4.1
 - **Metai**: kiekvienos kortelės apačioje eilutė **„+ Pridėti dovaną“** – įrašykite pavadinimą (galima su kaina gale, pvz. „Šalikas 19,90“) ir Enter (telefone **+**). Kitų laukų pildyti nereikia.
 - **Metai**: kaip Excel'yje – prie kiekvienos dovanos kaina dešinėje, kortelės antraštėje suma.

@@ -807,14 +807,14 @@ function giftSheet(g, preset = {}, _, cluster) {
   openSheet(`<div class="sheet-h"><h3>${isNew ? (g.occasion_id ? 'Nauja dovana' : 'Nauja idėja') : ideaMode ? 'Idėja' : 'Dovana'}</h3><button type="button" class="icon-btn sheet-x" data-close title="Uždaryti" aria-label="Uždaryti">${IC.x}</button></div>
     <div class="fgrid">
       <label class="field full"><span>Pavadinimas</span><input type="text" id="g-title" value="${esc(g.title)}" ${isNew && !g.title ? 'autofocus' : ''} placeholder="pvz. Šilko pagalvės užvalkalas"></label>
-      <div class="field full"><span class="lbl-s">Kam?</span><div id="g-multi">${multiPeopleChips(pids)}</div></div>
-      ${ideaMode ? `<div class="full tri two">${catSelectHtml('g', g.cat, pids)}${tagPickHtml('g', tags)}</div>`
-        : `<div class="full tri">${occPickHtml('g', I.occasions[g.occasion_id] ? { cat: catKey(I.occasions[g.occasion_id]), year: I.occasions[g.occasion_id].year } : {}, pids)}${tagPickHtml('g', tags)}</div>`}
+      <label class="field"><span>Kaina, €</span><input type="text" inputmode="decimal" id="g-price" value="${g.price != null ? fmtNum(g.price) : ''}"></label>
+      <label class="field"><span>Parduotuvė / iš kur</span><input type="text" id="g-shop" value="${esc(g.shop)}" list="shops"></label>
       ${ideaMode ? '' : `<div class="full"><div class="seg st5" id="g-status">${Object.keys(STATUS).map(k => { const s = STATUS[k]; return `<button type="button" data-s="${k}" class="${k === status ? 'on' : ''}"><span>${s.icon}</span>${s.name}</button>`; }).join('')}</div></div>`}
-      <details class="full more" ${more ? 'open' : ''}><summary>Kaina, parduotuvė, nuoroda, nuotrauka, pastaba</summary>
+      <details class="full more" ${isNew && !g.occasion_id ? 'open' : ''}><summary>Kam, proga, kategorija, nuoroda, nuotrauka, pastaba</summary>
         <div class="fgrid" style="margin-top:10px">
-          <label class="field"><span>Kaina, €</span><input type="text" inputmode="decimal" id="g-price" value="${g.price != null ? fmtNum(g.price) : ''}"></label>
-          <label class="field"><span>Parduotuvė / iš kur</span><input type="text" id="g-shop" value="${esc(g.shop)}" list="shops"></label>
+          <div class="field full"><span class="lbl-s">Kam?</span><div id="g-multi">${multiPeopleChips(pids)}</div></div>
+          ${ideaMode ? `<div class="full tri two">${catSelectHtml('g', g.cat, pids)}${tagPickHtml('g', tags)}</div>`
+            : `<div class="full tri">${occPickHtml('g', I.occasions[g.occasion_id] ? { cat: catKey(I.occasions[g.occasion_id]), year: I.occasions[g.occasion_id].year } : {}, pids)}${tagPickHtml('g', tags)}</div>`}
           <label class="field full"><span>Nuoroda (įklijavus užpildoma pati)</span><div class="row"><input type="url" id="g-url" value="${esc(g.url)}" placeholder="https://"><button type="button" class="btn" id="g-fill" title="Užpildyti iš nuorodos">↧</button>${g.url ? `<a class="btn" href="${esc(g.url)}" target="_blank" rel="noopener" title="Atidaryti">↗</a>` : ''}</div></label>
           <div class="field full"><span class="lbl-s">Nuotrauka</span><div class="row wrap" id="g-photo"></div></div>
           <label class="field full"><span>Pastaba</span><textarea id="g-note" placeholder="dydis, spalva, kodėl...">${esc(g.note)}</textarea></label>
@@ -1074,7 +1074,7 @@ function yearCard(head, gifts, opts = {}) {
   return `<div class="ycard ${gifts.length ? '' : 'ynone'}" ${pcSty(opts.pid)}>
     <a class="yh" ${opts.href ? `href="${opts.href}"` : ''}>${opts.pid ? ava(opts.pid, 'xs') : ''}<span class="nm">${esc(head)}</span>${opts.md ? `<span class="md">${opts.md}</span>` : ''}<span class="ysum">${money(gifts.reduce((t, g) => t + (g.price || 0), 0)) || '0,00 €'}</span></a>
     ${gifts.length ? gifts.map(g => yearRow(g, opts.who ? opts.who(g) : '')).join('') : ''}
-    ${opts.oid ? `<div class="yadd"><input type="text" data-yq="${opts.oid}" data-yp="${opts.pid || ''}" placeholder="+ Pridėti dovaną" autocomplete="off" enterkeyhint="done"><button type="button" class="yadd-b" aria-label="Pridėti">+</button></div>` : ''}</div>`;
+    ${opts.oid ? `<div class="yadd"><input type="text" data-yq="${opts.oid}" data-yp="${opts.pid || ''}" placeholder="+ Pridėti dovaną" autocomplete="off" enterkeyhint="next"><input type="text" class="ypr" inputmode="decimal" placeholder="€" autocomplete="off" enterkeyhint="done" aria-label="Kaina"><button type="button" class="yadd-b" aria-label="Pridėti" tabindex="-1">+</button></div>` : ''}</div>`;
 }
 VIEWS.year = () => {
   setTop('Metai');
@@ -1102,18 +1102,22 @@ VIEWS.year = () => {
   view.innerHTML = h;
   $$('[data-y]', view).forEach(b => b.onclick = () => { UI.year = +b.dataset.y; saveUI(); render(); });
   bindGiftRows(view);
-  // greitas įrašymas: pavadinimas (galima su kaina gale, pvz. „Knyga 15“) → Enter arba „+“
+  // greitas įrašymas: pavadinimas → Tab → kaina → Enter (arba „+“)
   $$('.yadd', view).forEach(box => {
-    const inp = $('input', box);
+    const inp = $('input[data-yq]', box), pr = $('.ypr', box);
     const add = async () => {
       if (!inp.value.trim()) return inp.focus();
-      const oid = +inp.dataset.yq, pid = +inp.dataset.yp || null, { title, price } = boardPrice(inp.value);
+      const oid = +inp.dataset.yq, pid = +inp.dataset.yp || null;
+      // kaina – tik iš atskiro laukelio (Tab pereina į jį, kaip Excel); pavadinimas lieka toks, koks įrašytas
+      const title = inp.value.trim(), price = pr.value.trim() ? pnum(pr.value) : null;
+      pr.value = '';
       const past = (occDate(I.occasions[oid]) || '9') < T();
       inp.value = '';
       await saveRow('gifts', { title, price, person_id: pid, occasion_id: oid, status: past ? 'given' : 'idea' });
       $(`.yadd input[data-yq="${oid}"][data-yp="${pid || ''}"]`)?.focus();
     };
-    inp.onkeydown = e => { if (e.key === 'Escape') { inp.value = ''; inp.blur(); } if (e.key === 'Enter') { e.preventDefault(); add(); } };
+    const key = e => { if (e.key === 'Escape') { inp.value = pr.value = ''; e.target.blur(); } if (e.key === 'Enter') { e.preventDefault(); add(); } };
+    inp.onkeydown = key; pr.onkeydown = key;
     $('.yadd-b', box).onclick = add;
   });
 };
