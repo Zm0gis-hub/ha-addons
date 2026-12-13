@@ -16,7 +16,7 @@ configuration:
     description: "Tuščia – visi telefonai su HA programėle (be laikrodžių). Arba įrašykite, pvz., mobile_app_cph2653."
   temperaturos_jutiklis:
     name: Temperatūros jutiklis
-    description: Pagal jį rašoma lietus, šlapdriba ar sniegas.
+    description: Kartu su meteo.lt prognoze pagal jį nustatoma, ar lis, ar snigs.
   paspaudus_atidaryti:
     name: Paspaudus pranešimą atidaryti
     description: Skydelio kelias, pvz. /namai-skydelis/orai-bandymas.

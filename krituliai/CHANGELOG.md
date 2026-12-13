@@ -1,5 +1,9 @@
 # Pakeitimai
 
+## 1.2.0
+- 🌧️❄️ **Apie kokius kritulius pranešti – pasirenkama**: Krituliai → „Pranešimai“ → varnelės Lietus / Šlapdriba / Sniegas. Pvz. palikite tik lietų, ir apie sniegą pranešimų nebebus.
+- Kritulių tipas dabar nustatomas pagal meteo.lt prognozę artimiausiai vietovei (lietus, šlapdriba, sniegas), o aiškiais atvejais – pagal temperatūrą. Jutiklis turi naują požymį `tipas`.
+
 ## 1.1.0
 - 📱 **Į kuriuos telefonus siųsti – pasirenkama pačiame priede**: atidarykite Krituliai → „Pranešimai“ ir uždėkite ar nuimkite varneles. Ten pat pranešimus galima išjungti visai.
 - Svarbi pataisa: namų vieta radaro vaizde buvo skaičiuojama ~33 km per toli į šiaurę (meteo.lt vaizdas yra Mercator projekcijos). Dabar tikrinama tikroji namų vieta, todėl nebeateis pavėluoti pranešimai „po 25 min“, kai jau sninga.

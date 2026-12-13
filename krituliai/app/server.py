@@ -22,7 +22,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import radar  # noqa: E402
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 PORT = int(os.environ.get("PORT", "8099"))
@@ -32,6 +32,7 @@ HA_PORT = int(os.environ.get("KRITULIAI_HA_PORT", "80"))
 RADAR_URL = os.environ.get(
     "KRITULIAI_RADAR_URL",
     "https://new.meteo.lt/meteo_jobs/radaru_informacija/Header_Radar-composite-{ts}.png")
+METEO_API = os.environ.get("KRITULIAI_METEO_API", "https://api.meteo.lt/v1")
 FRAME_DIR = os.environ.get("KRITULIAI_FRAME_DIR", "")  # bandymams: kadrai iš aplanko
 ENTITY = "sensor.krituliai"
 STATE_PATH = os.path.join(DATA_DIR, "krituliai.json")
@@ -69,7 +70,8 @@ OPT.update({k: v for k, v in load_json(os.path.join(DATA_DIR, "options.json"), {
 STATE = load_json(STATE_PATH, {})
 STATE.setdefault("last_notify", 0)
 STATE.setdefault("notify_log", [])
-RUNTIME = {"frames": {}, "missing": {}, "result": None, "preview": None, "error": "", "last_run": 0,
+KINDS = ["lietus", "slapdriba", "sniegas"]
+RUNTIME = {"fc": None, "fc_t": 0, "fc_err": "", "frames": {}, "missing": {}, "result": None, "preview": None, "error": "", "last_run": 0,
            "home": None, "phones": [], "phones_err": ""}
 
 
@@ -175,6 +177,11 @@ def notify_on():
     return OPT.get("pranesimai") if v is None else v
 
 
+def kinds_sel():
+    v = STATE.get("kinds")
+    return KINDS if v is None else v
+
+
 def notify(title, message):
     data = {"tag": "krituliai", "channel": "Krituliai", "importance": "high", "ttl": 0, "priority": "high",
             "notification_icon": "mdi:weather-pouring"}
@@ -262,15 +269,101 @@ def hhmm(t):
     return dt.datetime.fromtimestamp(t).strftime("%H:%M")
 
 
-def kind_words(temp, dbz):
+# ------------------------------------------------------------------ kritulių tipas (meteo.lt prognozė)
+
+def _get_json(url):
+    req = urllib.request.Request(url, headers={"User-Agent": f"HA-Krituliai/{VERSION}"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def meteo_place():
+    """Artimiausia namams meteo.lt prognozės vietovė (išsaugoma)."""
+    loc = home()
+    if not loc:
+        return None
+    key = f"{loc[0]:.3f},{loc[1]:.3f}"
+    pl = STATE.get("place")
+    if pl and pl.get("key") == key:
+        return pl
+    best = None
+    for p in _get_json(METEO_API + "/places"):
+        c = p.get("coordinates") or {}
+        try:
+            dy = float(c["latitude"]) - loc[0]
+            dx = (float(c["longitude"]) - loc[1]) * radar.math.cos(radar.math.radians(loc[0]))
+        except Exception:
+            continue
+        d = (dx * dx + dy * dy) ** 0.5 * 111.2
+        if best is None or d < best[0]:
+            best = (d, p.get("code"), p.get("name"))
+    if not best:
+        return None
+    STATE["place"] = {"key": key, "code": best[1], "name": best[2], "km": round(best[0], 1)}
+    save()
+    log("meteo.lt prognozės vietovė:", best[2], f"({round(best[0], 1)} km)")
+    return STATE["place"]
+
+
+def meteo_forecast(now):
+    """Valandinė meteo.lt prognozė: {valandos pradžia (unix): (conditionCode, temperatūra)}; kas 30 min."""
+    if RUNTIME["fc"] is not None and now - RUNTIME["fc_t"] < 1800:
+        return RUNTIME["fc"]
+    if RUNTIME["fc_t"] and now - RUNTIME["fc_t"] < 600 and RUNTIME["fc_err"]:
+        return RUNTIME["fc"] or {}
+    RUNTIME["fc_t"] = now
+    try:
+        pl = meteo_place()
+        if not pl:
+            return RUNTIME["fc"] or {}
+        d = _get_json(f"{METEO_API}/places/{pl['code']}/forecasts/long-term")
+        out = {}
+        for x in d.get("forecastTimestamps", []):
+            t = dt.datetime.strptime(x["forecastTimeUtc"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=dt.timezone.utc)
+            out[int(t.timestamp())] = (x.get("conditionCode") or "", x.get("airTemperature"))
+        RUNTIME["fc"] = out
+        RUNTIME["fc_err"] = ""
+    except Exception as e:  # noqa
+        RUNTIME["fc_err"] = str(e)
+        log("Nepavyko gauti meteo.lt prognozės:", e)
+    return RUNTIME["fc"] or {}
+
+
+CODE_KIND = {
+    "light-rain": "lietus", "rain": "lietus", "heavy-rain": "lietus", "thunder": "lietus",
+    "isolated-thunderstorms": "lietus", "thunderstorms": "lietus", "heavy-rain-with-thunderstorms": "lietus",
+    "hail": "lietus",
+    "light-sleet": "slapdriba", "sleet": "slapdriba", "freezing-rain": "slapdriba",
+    "light-snow": "sniegas", "snow": "sniegas", "heavy-snow": "sniegas",
+}
+
+
+def precip_kind(when, temp):
+    """Kas kris namuose apie laiką `when`: lietus / slapdriba / sniegas / None (nežinoma).
+
+    Radaras rodo tik stiprumą, todėl tipas imamas iš meteo.lt prognozės tai valandai
+    (ar gretimoms), o aiškiais atvejais – iš tikrosios temperatūros.
+    """
+    if temp is not None and temp >= 3.5:
+        return "lietus", "temperatūra"
+    if temp is not None and temp <= -1.5:
+        return "sniegas", "temperatūra"
+    fc = meteo_forecast(time.time())
+    h = int(when // 3600 * 3600)
+    for dh in (0, 3600, -3600, 7200):
+        code = (fc.get(h + dh) or ("", None))[0]
+        if code in CODE_KIND:
+            return CODE_KIND[code], "meteo.lt prognozė"
     if temp is None:
-        noun, gender = "krituliai", "pl"
-    elif temp <= 0.5:
-        noun, gender = "sniegas", "m"
-    elif temp <= 2.5:
-        noun, gender = "šlapdriba", "f"
-    else:
-        noun, gender = "lietus", "m"
+        temp = (fc.get(h) or ("", None))[1]
+    if temp is None:
+        return None, ""
+    return ("sniegas" if temp <= 0.5 else "slapdriba" if temp <= 2.5 else "lietus"), "temperatūra"
+
+
+def kind_words(kind, dbz):
+    noun, gender = {"sniegas": ("sniegas", "m"), "slapdriba": ("šlapdriba", "f"),
+                    "lietus": ("lietus", "m")}.get(kind, ("krituliai", "pl"))
     lvl = 0 if dbz < 23 else 1 if dbz < 37 else 2
     adj = {"m": ["silpnas", "vidutinis", "stiprus"], "f": ["silpna", "vidutinė", "stipri"],
            "pl": ["silpni", "vidutiniai", "stiprūs"]}[gender][lvl]
@@ -324,7 +417,8 @@ def compute(now=None):
         "friendly_name": "Krituliai", "icon": "mdi:weather-pouring",
     }
     if now_wet:
-        words, emoji = kind_words(temp, fc[0][1])
+        kind, src = precip_kind(now, temp)
+        words, emoji = kind_words(kind, fc[0][1])
         end = next((k for k in range(1, 13) if not fc[k][0]), None)
         if end is None:
             pab = "tęsis ilgiau nei valandą"
@@ -334,7 +428,8 @@ def compute(now=None):
         attrs.update(emoji=emoji, minutes_iki=0, detales=f"{words} · {pab} · {judesys}".replace(" · judėjimas nenustatytas", ""))
     elif first is not None and first <= 12:
         mins = first * 5
-        words, emoji = kind_words(temp, fc[first][1])
+        kind, src = precip_kind(now + mins * 60, temp)
+        words, emoji = kind_words(kind, fc[first][1])
         state = f"Krituliai po ~{mins} min"
         attrs.update(emoji=emoji, minutes_iki=mins,
                      detales=f"{words} apie {hhmm(now + mins * 60)} · {judesys}".replace(" · judėjimas nenustatytas", ""))
@@ -348,6 +443,8 @@ def compute(now=None):
         else:
             det = "aplink 85 km kritulių nėra"
         attrs.update(emoji="🌂", minutes_iki=None, detales=det)
+    if now_wet or (first is not None and first <= 12):
+        attrs.update(tipas=kind or "nežinomas", tipas_pagal=src)
     if nodata >= 6:
         attrs["detales"] += " · dalies radaro duomenų trūksta"
     attrs["atnaujinta"] = dt.datetime.fromtimestamp(now).isoformat(timespec="seconds")
@@ -363,6 +460,13 @@ def maybe_notify(res, now):
         return
     if now - STATE["last_notify"] < int(OPT["pranesimu_tarpas_min"]) * 60:
         return
+    kind = a.get("tipas")
+    if kind in KINDS and kind not in kinds_sel():
+        if STATE.get("skipped_kind") != kind:
+            log(f"Artėja {kind}, bet apie jį pranešti nepasirinkta – praleidžiama")
+            STATE["skipped_kind"] = kind
+        return
+    STATE["skipped_kind"] = None
     title = f"{a.get('emoji', '🌧️')} Krituliai po ~{m} min"
     msg = a["detales"][:1].upper() + a["detales"][1:] + f". Radaras {a['radaras_laikas'][11:16]}."
     STATE["last_notify"] = now
@@ -426,7 +530,8 @@ class Handler(BaseHTTPRequestHandler):
                 "error": RUNTIME["error"], "last_run": RUNTIME["last_run"], "options": OPT,
                 "frames": [ts_of(t) for t in sorted(RUNTIME["frames"])], "home": home(),
                 "phones": RUNTIME["phones"], "targets": targets(), "names": RUNTIME.get("names", {}),
-                "notify_on": bool(notify_on()), "phones_err": RUNTIME["phones_err"],
+                "notify_on": bool(notify_on()), "kinds": kinds_sel(),
+                "place": STATE.get("place"), "fc_err": RUNTIME["fc_err"], "phones_err": RUNTIME["phones_err"],
                 "notify_log": STATE["notify_log"], "last_notify": STATE["last_notify"], "ha": bool(SUPERVISOR_TOKEN)}
 
     def do_GET(self):
@@ -454,6 +559,8 @@ class Handler(BaseHTTPRequestHandler):
                 d = json.loads(self.rfile.read(n).decode("utf-8") or "{}") if n else {}
                 if "selected" in d:
                     STATE["phones_sel"] = [str(x) for x in d["selected"] if str(x).startswith("mobile_app_")]
+                if "kinds" in d:
+                    STATE["kinds"] = [k for k in KINDS if k in d["kinds"]]
                 if "notify_on" in d:
                     STATE["notify_on"] = bool(d["notify_on"])
                 save()

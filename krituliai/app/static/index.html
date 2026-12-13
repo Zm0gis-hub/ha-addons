@@ -82,15 +82,21 @@ function draw(s){
     <div class="row"><span>Lietus ar sniegas – pagal</span><span>${esc(o.temperaturos_jutiklis || '—')}</span></div>
     <div class="row"><span>Paspaudus pranešimą atidaroma</span><span>${esc(o.paspaudus_atidaryti || '—')}</span></div>
     <p class="m" style="margin:8px 0 0">Šiuos keisti: <b>Nustatymai → Programėlės → Krituliai → Konfigūracija</b>, po to <b>Perkrauti</b>.</p>`;
-  const names = s.names || {}, tg = new Set(s.targets || []);
+  const names = s.names || {}, tg = new Set(s.targets || []), kinds = new Set(s.kinds || []);
   const ph = (s.phones || []).map((p) => `<label class="ck"><input type="checkbox" data-p="${esc(p)}" ${tg.has(p) ? 'checked' : ''} ${s.notify_on ? '' : 'disabled'}>
       <span>${esc(names[p] || p.replace('mobile_app_', ''))}${(names[p] ? '<span class="m">' + esc(p.replace('mobile_app_', '')) + '</span>' : '')}${/wear|watch/.test(p) ? '<span class="m">laikrodis (pranešimą ir taip gauna per telefoną)</span>' : ''}</span></label>`).join('');
   $('#pn').innerHTML = `<h2>Pranešimai</h2>
     <label class="ck"><input type="checkbox" id="on" ${s.notify_on ? 'checked' : ''}><span><b>Siųsti pranešimus</b><span class="m">kai iki kritulių liks ≤ ${esc(o.pranesti_likus_min)} min.</span></span></label>
+    <div class="m" style="margin-top:10px">Apie kokius kritulius pranešti:</div>
+    ${[['lietus', '🌧️ Lietus', 'taip pat liūtis, perkūnija, kruša'], ['slapdriba', '🌨️ Šlapdriba', 'lietus su sniegu, lijundra'], ['sniegas', '❄️ Sniegas', '']].map(([k, t, d]) =>
+      `<label class="ck"><input type="checkbox" data-k="${k}" ${kinds.has(k) ? 'checked' : ''}><span>${t}${d ? `<span class="m">${d}</span>` : ''}</span></label>`).join('')}
+    <div class="m" style="margin-top:4px">Tipas nustatomas pagal meteo.lt prognozę${s.place ? ` (${esc(s.place.name)}, ${esc(s.place.km)} km)` : ''} ir temperatūrą. Kai tipo nustatyti nepavyksta, pranešama visada.${s.fc_err ? `<span class="err"> Prognozės gauti nepavyko.</span>` : ''}</div>
     <div class="m" style="margin-top:10px">Į kuriuos telefonus siųsti:</div>
     ${ph || `<div class="m err">${esc(s.phones_err || 'Nerastas nė vienas telefonas su HA programėle')}</div>`}
     <button class="btn p" id="test" ${tg.size ? '' : 'disabled'}>🔔 Siųsti bandomąjį pranešimą</button>`;
   const savePh = async (body) => { const r = await (await fetch('api/phones', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})).json(); draw(r); toast('Išsaugota'); };
+  document.querySelectorAll('#pn [data-k]').forEach((c) => c.onchange = () =>
+    savePh({kinds: [...document.querySelectorAll('#pn [data-k]:checked')].map((x) => x.dataset.k)}));
   $('#on').onchange = (e) => savePh({notify_on: e.target.checked});
   document.querySelectorAll('#pn [data-p]').forEach((c) => c.onchange = () =>
     savePh({selected: [...document.querySelectorAll('#pn [data-p]:checked')].map((x) => x.dataset.p)}));
@@ -100,9 +106,14 @@ function draw(s){
     draw(r.state || s);
   };
   const lg = s.notify_log || [];
-  $('#log').innerHTML = `<h2>Paskutiniai pranešimai</h2>` + (lg.length ? lg.map((n) =>
+  const shown = window._allLog ? lg : lg.slice(0, 3);
+  $('#log').innerHTML = `<h2>Paskutiniai pranešimai</h2>` + (lg.length ? shown.map((n) =>
     `<div class="row"><span>${esc(n.title)}<div class="m">${esc(n.msg)}</div>${n.err ? `<div class="m err">${esc(n.err)}</div>` : ''}</span><span class="m">${new Date(n.t * 1000).toLocaleString('lt-LT', {month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'})}<br>${n.ok} tel.</span></div>`).join('')
     : '<div class="m">Dar nebuvo.</div>');
+  if (lg.length > 3) {
+    $('#log').insertAdjacentHTML('beforeend', `<button class="btn" id="more">${window._allLog ? 'Rodyti mažiau' : `Rodyti daugiau (${lg.length - 3})`}</button>`);
+    $('#more').onclick = () => { window._allLog = !window._allLog; draw(s); };
+  }
   $('#foot').textContent = `Krituliai ${s.version} · atnaujinta ${s.last_run ? hm(s.last_run) : '—'} · duomenys: meteo.lt radarai`;
 }
 async function load(){ try { draw(await (await fetch('api/state')).json()); } catch (e) { $('#now').innerHTML = '<div class="err">Nepavyko pasiekti priedo</div>'; } }
