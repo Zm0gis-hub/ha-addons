@@ -1,5 +1,8 @@
 # Pakeitimai
 
+## 2.4.3
+- **Metai**: užrašas „+ Pridėti dovaną“ ir € – balta spalva (šviesioje temoje – tamsi), kad geriau matytųsi.
+
 ## 2.4.2
 - **Metai**: greito įrašymo eilutėje atskiras **€** laukelis. Kaip Excel'yje: įrašote pavadinimą → **Tab** (arba paspaudžiate pele ant € laukelio) → kaina → **Enter**. Skaičiai pavadinime nebeverčiami kaina.
 - **Dovanos langas**: viršuje Pavadinimas, Kaina ir Parduotuvė, po jais Idėja / Nupirkta / Įteikta. Kam, proga, kategorija, nuoroda, nuotrauka ir pastaba – išskleidžiamoje dalyje apačioje (naujai idėjai ji atidaryta).

@@ -585,7 +585,7 @@ h2.ysec.xm { color: #c8403a; } h2.ysec.bd { color: #c0428f; } h2.ysec.hd { color
 .ycard.ynone .yadd { border-top: 0; }
 .ycard .yadd input.ypr { flex: 0 0 76px; border-left: 1px solid var(--line); text-align: right; font-style: normal; padding: 8px 10px; }
 .ycard .yadd input { flex: 1; min-width: 0; min-height: 0; border: 0; border-radius: 0; background: transparent; padding: 8px 12px; font-size: 14.5px; font-style: italic; }
-.ycard .yadd input::placeholder { color: var(--accent); opacity: .85; }
+.ycard .yadd input::placeholder { color: var(--ink); opacity: .9; }
 .ycard .yadd input:focus { font-style: normal; background: var(--accent-soft); }
 .ycard .yadd-b { flex: none; width: 36px; height: 34px; border: 0; background: none; color: var(--accent); font-size: 22px; line-height: 1; cursor: pointer; opacity: 0; }
 .ycard .yadd:focus-within .yadd-b, .ycard .yadd:hover .yadd-b { opacity: 1; }
