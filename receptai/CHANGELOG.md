@@ -1,5 +1,8 @@
 # Pakeitimai
 
+## 1.15.1
+- Iš naujo įvesta jau nupirkta prekė grįžta į sąrašo apačią (kaip nauja), o ne į savo senąją vietą.
+
 ## 1.15.0
 - Pirkinių sąrašo ⋮ meniu: **Surūšiuoti pagal kategorijas**. Surūšiuoja vieną kartą (kategorijų tvarka – kaip Daugiau → Kategorijos), naujos prekės vėl dedamos į apačią, tempti galima kaip anksčiau. Iškart po rūšiavimo galima „↶ Atšaukti“.
 

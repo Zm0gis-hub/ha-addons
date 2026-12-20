@@ -540,6 +540,9 @@ def act_extra_add(d):
     if st and st["checked"]:
         # prekė jau nupirkta (pažymėta) – įrašoma iš naujo, o ne pridedama prie seno kiekio ir pastabos
         DB.execute("DELETE FROM extras WHERE product_id=?", (pid,))
+        # ir keliauja į sąrašo apačią, kaip nauja prekė
+        mx = DB.execute("SELECT COALESCE(MAX(pos), 0) FROM pstate").fetchone()[0]
+        DB.execute("UPDATE pstate SET pos=? WHERE product_id=?", (mx + 1, pid))
     merge_extra(pid, num(d.get("qty")), d.get("unit", "") or "", d.get("note", "") or "", d.get("recipe", "") or "")
     DB.execute("UPDATE pstate SET checked=0, state=NULL WHERE product_id=?", (pid,))
     ensure_pos(pid)
