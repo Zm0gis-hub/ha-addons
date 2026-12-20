@@ -660,6 +660,7 @@ function listMenu() {
   popMenu($('#list-menu'), `<div class="kmenu">
     <button id="lm-uncheck" ${nChecked ? '' : 'disabled'}>Atžymėti visus elementus</button>
     <button id="lm-delchecked" ${nChecked || L.progress.length ? '' : 'disabled'}>Ištrinti pažymėtus elementus${nChecked ? ` (${nChecked})` : ''}</button>
+    <button id="lm-sort" ${L.toBuy.length > 1 ? '' : 'disabled'}>Surūšiuoti pagal kategorijas</button>
     <button id="lm-paste">Įklijuoti sąrašą</button>
     <button id="lm-copy">Kopijuoti sąrašą</button>
     <button id="lm-clear" class="danger">Išvalyti visą sąrašą</button></div>`, () => {
@@ -669,10 +670,32 @@ function listMenu() {
       const r = await act('shopping_done', {});
       toast(`Ištrinta pažymėtų: ${nChecked}` + (r.carried ? ` · liko prekių iš receptų: ${r.carried}` : ''), 3500);
     };
+    $('#lm-sort').onclick = () => { closePop(); sortByCategory(); };
     $('#lm-copy').onclick = () => { closePop(); shareList(); };
     $('#lm-paste').onclick = () => { closePop(); bulkSheet(); };
     $('#lm-clear').onclick = async () => { closePop(); if (confirm('Išvalyti visą sąrašą?')) await act('list_clear'); };
   });
+}
+
+// Vienkartinis surūšiavimas pagal kategorijas (kategorijų tvarka – kaip Daugiau → Kategorijos).
+// Po to tvarka vėl rankinė: naujos prekės dedamos į apačią, tempti galima kaip įprasta.
+function sortByCategory() {
+  const L = computeList();
+  const order = [...sortBySection(L.toBuy), ...manualSort([...L.have, ...L.always, ...L.bought])].map(r => r.pid);
+  const prev = manualSort(L.toBuy).map(r => r.pid);
+  order.forEach((id, i) => { const st = IDX.ps[id] || (IDX.ps[id] = { product_id: id }); st.pos = i + 1; if (!S.pstate.includes(st)) S.pstate.push(st); });
+  render(); window.scrollTo(0, 0);
+  act('list_order', { ids: order }, { keep: true }).then(render).catch(() => load());
+  const u = $('#undo');
+  u.innerHTML = `<span class="grow">Surūšiuota pagal kategorijas</span><button id="undo-btn">↶ Atšaukti</button>`;
+  u.hidden = false;
+  $('#undo-btn').onclick = () => {
+    u.hidden = true;
+    const back = [...prev, ...order.filter(id => !prev.includes(id))];
+    back.forEach((id, i) => { if (IDX.ps[id]) IDX.ps[id].pos = i + 1; });
+    render(); act('list_order', { ids: back }, { keep: true }).then(render).catch(() => load());
+  };
+  clearTimeout(showUndo._t); showUndo._t = setTimeout(() => u.hidden = true, 6000);
 }
 
 // Paprastas tekstinis sąrašas – įklijuoti galima bet kur

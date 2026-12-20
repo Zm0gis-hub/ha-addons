@@ -1,5 +1,8 @@
 # Pakeitimai
 
+## 1.15.0
+- Pirkinių sąrašo ⋮ meniu: **Surūšiuoti pagal kategorijas**. Surūšiuoja vieną kartą (kategorijų tvarka – kaip Daugiau → Kategorijos), naujos prekės vėl dedamos į apačią, tempti galima kaip anksčiau. Iškart po rūšiavimo galima „↶ Atšaukti“.
+
 ## 1.14.0
 - Pirkinių sąrašas: paspaudus siūlomą prekę, paspaudimas nebepraeina „kiaurai“ – po sąrašu esanti prekė nebeatsidaro ir nebepažymima. Tas pats paspaudus šalia pasiūlymų.
 - Įvedimo laukas apačioje nebešokinėja: įvedus prekę klaviatūra nebeužsidaro ir neatsidaro iš naujo, o sąrašas paslenkamas tik tiek, kiek reikia naujai prekei pamatyti (nebešoka į ekrano vidurį).
