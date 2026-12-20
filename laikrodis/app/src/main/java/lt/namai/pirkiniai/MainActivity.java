@@ -11,6 +11,10 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -58,6 +62,8 @@ public class MainActivity extends Activity {
         String pav;
         String kiekis;
         boolean x;
+        // pastaba dalimis: [["tekstas", "#spalva" | "ink" | "", paryškinta 0/1], ...]
+        JSONArray pastaba;
     }
 
     private SharedPreferences prefs;
@@ -178,6 +184,7 @@ public class MainActivity extends Activity {
                 o.put("n", p.pav);
                 o.put("k", p.kiekis);
                 o.put("x", p.x ? 1 : 0);
+                if (p.pastaba != null) o.put("p", p.pastaba);
                 a.put(o);
             }
             JSONObject l = new JSONObject();
@@ -193,6 +200,7 @@ public class MainActivity extends Activity {
         p.pav = o.optString("n", "");
         p.kiekis = o.optString("k", "");
         p.x = o.optInt("x", 0) != 0;
+        p.pastaba = o.optJSONArray("p");
         return p;
     }
 
@@ -325,7 +333,7 @@ public class MainActivity extends Activity {
         @Override
         public View getView(int i, View v, ViewGroup parent) {
             LinearLayout eil;
-            TextView zyme, pav, kiek;
+            TextView zyme, pav, kiek, past;
             if (v == null) {
                 eil = new LinearLayout(MainActivity.this);
                 eil.setOrientation(LinearLayout.HORIZONTAL);
@@ -353,6 +361,11 @@ public class MainActivity extends Activity {
                 kiek.setTextColor(PILKA);
                 kiek.setMaxLines(1);
                 tekstai.addView(kiek);
+                past = new TextView(MainActivity.this);
+                past.setId(4);
+                past.setTextSize(12);
+                past.setMaxLines(2);
+                tekstai.addView(past);
                 eil.addView(tekstai, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             } else {
                 eil = (LinearLayout) v;
@@ -360,6 +373,7 @@ public class MainActivity extends Activity {
                 pav = eil.findViewById(2);
                 kiek = eil.findViewById(3);
             }
+            past = eil.findViewById(4);
             final Preke p = prekes.get(i);
             GradientDrawable g = new GradientDrawable();
             g.setShape(GradientDrawable.OVAL);
@@ -378,6 +392,9 @@ public class MainActivity extends Activity {
                     : pav.getPaintFlags() & ~Paint.STRIKE_THRU_TEXT_FLAG);
             kiek.setText(p.kiekis);
             kiek.setVisibility(p.kiekis == null || p.kiekis.isEmpty() ? View.GONE : View.VISIBLE);
+            CharSequence pt = pastabosTekstas(p.pastaba, p.x);
+            past.setText(pt);
+            past.setVisibility(pt.length() == 0 ? View.GONE : View.VISIBLE);
             eil.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View view) {
@@ -386,6 +403,35 @@ public class MainActivity extends Activity {
             });
             return eil;
         }
+    }
+
+    // Pastaba spalvota kaip programoje: žodžiai pagal taisykles (Daugiau → Pastabų paryškinimas).
+    // Nupirktos prekės pastaba – pilka.
+    private static CharSequence pastabosTekstas(JSONArray dalys, boolean nupirkta) {
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        if (dalys == null) return sb;
+        for (int i = 0; i < dalys.length(); i++) {
+            JSONArray d = dalys.optJSONArray(i);
+            if (d == null) continue;
+            String t = d.optString(0, "");
+            if (t.isEmpty()) continue;
+            int pr = sb.length();
+            sb.append(t);
+            int spalva = PILKA;
+            String sp = d.optString(1, "");
+            if (!nupirkta) {
+                if ("ink".equals(sp)) spalva = Color.WHITE;
+                else if (sp.startsWith("#")) {
+                    try {
+                        spalva = Color.parseColor(sp);
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+            sb.setSpan(new ForegroundColorSpan(spalva), pr, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            if (d.optInt(2, 0) == 1) sb.setSpan(new StyleSpan(Typeface.BOLD), pr, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        return sb;
     }
 
     // ------------------------------------------------------------------ sinchronizavimas
@@ -486,6 +532,7 @@ public class MainActivity extends Activity {
                         Preke n = pagalId.get(p.id);
                         p.pav = n.pav;
                         p.kiekis = n.kiekis;
+                        p.pastaba = n.pastaba;
                         if (p.x != n.x) {
                             p.x = n.x;
                             ui.removeCallbacks(perrikiuoti);

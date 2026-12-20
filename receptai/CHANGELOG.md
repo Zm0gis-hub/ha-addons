@@ -1,5 +1,14 @@
 # Pakeitimai
 
+## 1.14.0
+- Pirkinių sąrašas: paspaudus siūlomą prekę, paspaudimas nebepraeina „kiaurai“ – po sąrašu esanti prekė nebeatsidaro ir nebepažymima. Tas pats paspaudus šalia pasiūlymų.
+- Įvedimo laukas apačioje nebešokinėja: įvedus prekę klaviatūra nebeužsidaro ir neatsidaro iš naujo, o sąrašas paslenkamas tik tiek, kiek reikia naujai prekei pamatyti (nebešoka į ekrano vidurį).
+- Jei klaviatūra uždengia ekraną, įvedimo juosta pakeliama virš jos.
+- Iš naujo įrašyta jau nupirkta (pažymėta) prekė įrašoma iš naujo, o ne pridedama prie seno kiekio ir pastabos.
+- Nepavykus pridėti prekės (pvz. nutrūkus ryšiui), įvestas tekstas nebedingsta.
+- Sąrašas sinchronizuojasi tarp telefonų ir tada, kai įvedimo laukas tuščias, bet liko aktyvus.
+- Laikrodžio programėlė „Pirkiniai“ 1.1: po preke rodoma pastaba, spalvota pagal „Pastabų paryškinimo“ taisykles.
+
 ## 1.13.0
 - Pirkinių sąrašas skirtas tik pirkimui: prekės lange nebėra mygtuko „🏠 Turiu namie“, o sąrašo viršuje – skirtuko „🏠 Namų patikra“.
 - Recepte naujas mygtukas **🛒 Pirkti prekes**: kiekvienam ingredientui pasirenkate „Pirkti“ arba „Turiu“, į sąrašą patenka tik tai, ką reikia nupirkti (receptas įdedamas į šiandienos meniu).

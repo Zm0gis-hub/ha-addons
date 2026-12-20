@@ -55,7 +55,10 @@ function buildIndex() {
 
 // sinchronizacija tarp telefonų – tikrinam kas 4 s
 setInterval(async () => {
-  if (!S || document.hidden || busyEditing || !$('#sheet').hidden || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) return;
+  const ae = document.activeElement;
+  // tuščias pirkinių įvedimo laukas netrukdo (jis nebeperpiešiamas), kitaip – laukiam, kol baigsite rašyti
+  const typing = /INPUT|TEXTAREA|SELECT/.test(ae?.tagName || '') && !(ae.id === 'addin' && !ae.value);
+  if (!S || document.hidden || busyEditing || !$('#sheet').hidden || typing) return;
   try {
     const v = await (await fetch('api/version')).json();
     if (v.version !== S.version) {
@@ -262,6 +265,8 @@ function render() {
   busyEditing = route.name === 'edit';
   if (route.name !== 'edit') draft = null;
   stopNoSleep(route.name === 'cook');
+  const onList = document.body.classList.contains('on-list');
+  if (!onList && addForm) { addForm.hidden = true; if (document.activeElement?.id === 'addin') document.activeElement.blur(); }
   fn(route.arg);
   if (keep) { const el = document.getElementById(keep.id); if (el) { el.value = keep.v; el.focus(); try { el.setSelectionRange(keep.s, keep.s); } catch (e) { } } }
   else if (route.name !== 'list') document.body.classList.remove('typing');
@@ -283,27 +288,64 @@ routes.list = () => {
     }).join('')}</div>`;
   }
   html += shopView(L);
-  const ins = insAfter && IDX.p[insAfter] && L.toBuy.some(r => r.pid === insAfter) ? IDX.p[insAfter] : null;
-  if (!ins) insAfter = null;
-  html += `<form class="addbar dock" id="addform">${ins ? `<div class="ins-chip">↳ Įterpiama po: <b>${esc(ins.name)}</b><button type="button" id="ins-x" aria-label="Atšaukti įterpimą">✕</button></div>` : ''}<div class="ac-wrap grow"><input type="text" id="addin" placeholder="Pridėti prekę, pvz. 2 l pieno" autocomplete="off" enterkeyhint="done"></div><button class="btn primary" id="addbtn" aria-label="Pridėti">＋</button></form>`;
   view.innerHTML = html;
 
   $$('[data-prog]').forEach(b => b.onclick = () => progressSheet(L.progress.find(x => x.m.id == b.dataset.prog)));
-  autocomplete($('#addin'), { prefixQty: true, shield: true, onPick: () => $('#addform').requestSubmit() }); // paspaustas pasiūlymas iškart įdedamas į sąrašą
-  $('#ins-x') && ($('#ins-x').onclick = () => { insAfter = null; render(); });
-  const ain = $('#addin');
-  ain.addEventListener('focus', () => document.body.classList.add('typing'));
-  ain.addEventListener('blur', () => setTimeout(() => { if (document.activeElement?.id !== 'addin') document.body.classList.remove('typing'); }, 120));
-  $('#addbtn').addEventListener('pointerdown', e => { if (document.activeElement === ain) e.preventDefault(); }); // klaviatūra lieka
-  $('#addform').onsubmit = async e => {
-    e.preventDefault();
-    const v = $('#addin').value.trim(); if (!v) return;
-    const inp0 = $('#addin'); if (inp0) inp0.value = '';
-    await addLines([v]);
-    const inp = $('#addin'); if (inp) { inp.value = ''; inp.focus(); }
-  };
+  // Įvedimo juosta sukuriama vieną kartą ir niekada neperpiešiama – klaviatūra neužsidaro, laukas nešokinėja
+  ensureAddForm().hidden = false;
+  const ins = insAfter && IDX.p[insAfter] && L.toBuy.some(r => r.pid === insAfter) ? IDX.p[insAfter] : null;
+  if (!ins) insAfter = null;
+  const slot = $('#ins-slot'), insHtml = ins ? `<div class="ins-chip">↳ Įterpiama po: <b>${esc(ins.name)}</b><button type="button" id="ins-x" aria-label="Atšaukti įterpimą">✕</button></div>` : '';
+  if (slot.innerHTML !== insHtml) { slot.innerHTML = insHtml; $('#ins-x') && ($('#ins-x').onclick = () => { insAfter = null; render(); }); }
   bindListRows();
 };
+
+// Pirkinių įvedimo juosta (apačioje). Kuriama vieną kartą ir laikoma ne #view viduje,
+// todėl persipiešiant sąrašui laukas nepraranda fokuso (klaviatūra neužsidaro ir neatsidaro iš naujo).
+let addForm = null, adding = false;
+function ensureAddForm() {
+  if (addForm) return addForm;
+  addForm = document.createElement('form');
+  addForm.className = 'addbar dock'; addForm.id = 'addform'; addForm.hidden = true;
+  addForm.innerHTML = `<div id="ins-slot"></div><div class="ac-wrap grow"><input type="text" id="addin" placeholder="Pridėti prekę, pvz. 2 l pieno" autocomplete="off" enterkeyhint="done"></div><button class="btn primary" id="addbtn" aria-label="Pridėti">＋</button>`;
+  view.after(addForm);
+  const ain = $('#addin', addForm);
+  autocomplete(ain, { prefixQty: true, shield: true, onPick: () => addForm.requestSubmit() }); // paspaustas pasiūlymas iškart įdedamas į sąrašą
+  ain.addEventListener('focus', () => document.body.classList.add('typing'));
+  ain.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== ain) document.body.classList.remove('typing'); }, 150));
+  $('#addbtn', addForm).addEventListener('pointerdown', e => { if (document.activeElement === ain) e.preventDefault(); }); // klaviatūra lieka
+  addForm.onsubmit = async e => {
+    e.preventDefault();
+    const v = ain.value.trim(); if (!v || adding) return;
+    adding = true; ain.value = '';
+    try { await addLines([v]); }
+    catch (err) { if (!ain.value) ain.value = v; } // nepavyko – įvestas tekstas nedingsta
+    finally { adding = false; }
+  };
+  // Juostos aukštis – kad paskutinė prekė nepasislėptų po ja (pvz. kai rodoma „Įterpiama po“)
+  if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--dock-h', addForm.offsetHeight + 'px')).observe(addForm);
+  return addForm;
+}
+
+// Klaviatūra, kuri uždengia puslapį (kai naršyklė nesumažina lango): juosta pakeliama virš jos
+if (window.visualViewport) {
+  const vv = window.visualViewport;
+  const kb = () => {
+    const h = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop));
+    document.documentElement.style.setProperty('--kb', (h > 80 ? h : 0) + 'px');
+  };
+  vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb);
+}
+
+// Apsauga nuo „kiaurai“ paspaudimo: kai pasiūlymas pasirenkamas vos palietus ekraną (pointerdown),
+// telefonas, atitraukus pirštą, dar siunčia „click“ – jis pataikydavo į po pasiūlymu esančią sąrašo prekę.
+let ghostUntil = 0;
+function swallowNextClick(ms = 700) { ghostUntil = performance.now() + ms; }
+['click', 'mousedown', 'mouseup'].forEach(t => document.addEventListener(t, e => {
+  if (performance.now() >= ghostUntil) return;
+  e.stopPropagation(); e.preventDefault();
+  if (t === 'click') ghostUntil = 0;
+}, true));
 
 function itemRow(row, mode) {
   const st = row.st || {};
@@ -462,9 +504,14 @@ let insAfter = null;
 function flashRows(ids) {
   const els = ids.map(id => $(`#sortlist .item[data-row="${id}"]`)).filter(Boolean);
   if (!els.length) return;
+  // Paslenkama tik tiek, kiek reikia, kad nauja prekė būtų matoma (be šokinėjimo į ekrano vidurį)
   const last = els[els.length - 1], r = last.getBoundingClientRect();
-  const dock = $('#addform')?.getBoundingClientRect().top || innerHeight;
-  if (r.bottom > dock - 8 || r.top < 70) last.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  const f = $('#addform'), dock = f && !f.hidden ? f.getBoundingClientRect().top : innerHeight;
+  const top = ($('#top')?.getBoundingClientRect().bottom || 0) + 8;
+  let dy = 0;
+  if (r.bottom > dock - 8) dy = r.bottom - (dock - 8);
+  else if (r.top < top) dy = r.top - top;
+  if (dy) window.scrollBy({ top: dy, behavior: 'smooth' });
   els.forEach(el => { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); });
 }
 
@@ -478,7 +525,7 @@ async function addLines(lines) {
     return { name: ex ? ex.name : p.name, product_id: ex ? ex.id : null, qty: p.qty, unit: p.unit, note: p.note };
   });
   if (!items.length) return;
-  const res = await act('extras_bulk', { items, after: insAfter || null });
+  const res = await act('extras_bulk', { items, after: insAfter || null }, { keep: true });
   const ids = res.product_ids || [];
   if (insAfter && ids.length) insAfter = ids[ids.length - 1]; // kitos prekės – po ką tik įterptos (kaip Keep)
   render(); flashRows(ids);
@@ -545,12 +592,18 @@ function itemSheet(pid) {
       } else if (qty || note) await api('api/do/extra_add', { product_id: id, qty, unit, note });
       closeSheet(); await load();
     };
-    $('#ix-ins') && ($('#ix-ins').onclick = () => { insAfter = pid; closeSheet(); render(); setTimeout(() => $('#addin')?.focus(), 50); });
+    $('#ix-ins') && ($('#ix-ins').onclick = () => { insAfter = pid; closeSheet(); render(); $('#addin')?.focus(); });
     $('#ix-have') && ($('#ix-have').onclick = async () => { await act('state', { product_id: pid, state: null }); closeSheet(); });
     $('#ix-del') && ($('#ix-del').onclick = async () => { for (const id of o.extraIds) await api('api/do/extra_delete', { id }); closeSheet(); await load(); });
   });
 }
 
+// Vienas bendras permatomas sluoksnis po pasiūlymais (anksčiau kiekvienas perpiešimas pridėdavo naują)
+function acShield() {
+  let el = document.getElementById('ac-shield');
+  if (!el) { el = document.createElement('div'); el.id = 'ac-shield'; el.className = 'ac-shield'; el.hidden = true; document.body.appendChild(el); }
+  return el;
+}
 // Kompaktiškas pasiūlymų sąrašas (vietoj naršyklės datalist)
 function autocomplete(input, opts = {}) {
   const wrap = input.parentElement; wrap.classList.add('ac-wrap');
@@ -569,17 +622,22 @@ function autocomplete(input, opts = {}) {
       .filter(x => x[0] < 9 && x[1].name.toLowerCase() !== lq).sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name, 'lt')).slice(0, 5);
     if (!list.length) { hide(); return; }
     box.innerHTML = `<div class="ac-head">Siūlomos prekės</div>` + list.map(([, p]) => `<button type="button" data-v="${esc(p.name)}">${esc(p.name)}</button>`).join('');
-    box.hidden = false; if (opts.shield) shield.hidden = false;
+    box.hidden = false; if (shield) { shield.onpointerdown = onShield; shield.hidden = false; }
     box._pre = pre;
   };
   // Pasirinkimas iškart paspaudus (pointerdown), kad įvedimo laukas nespėtų prarasti fokuso ir sąrašas – dingti
+  // Po to sąrašas persipiešia, todėl vėliau ateinantis „click“ sugeriamas (swallowNextClick), kad nepataikytų į po juo esančią prekę.
   const pick = b => { input.value = box._pre + b.dataset.v; hide(); input.focus(); opts.onPick && opts.onPick(b.dataset.v); };
-  box.addEventListener('pointerdown', e => { e.preventDefault(); const b = e.target.closest('button[data-v]'); if (b) pick(b); });
-  box.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b && !box.hidden) pick(b); }); // klaviatūrai / be pointer įvykių
-  // permatomas sluoksnis po pasiūlymais – netyčinis paspaudimas nepataiko į sąrašą
-  const shield = document.createElement('div'); shield.className = 'ac-shield'; shield.hidden = true;
-  if (opts.shield) { document.body.appendChild(shield); shield.addEventListener('pointerdown', e => { e.preventDefault(); hide(); }); }
-  function hide() { box.hidden = true; shield.hidden = true; }
+  box.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation();
+    const b = e.target.closest('button[data-v]'); if (!b) return;
+    swallowNextClick(); pick(b);
+  });
+  box.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('button[data-v]'); if (b && !box.hidden) pick(b); }); // klaviatūrai / be pointer įvykių
+  // permatomas sluoksnis po pasiūlymais – paspaudus šalia sąrašas tik užsidaro, o prekė po juo nepaspaudžiama
+  const shield = opts.shield ? acShield() : null;
+  const onShield = e => { e.preventDefault(); swallowNextClick(); hide(); };
+  function hide() { box.hidden = true; if (shield && shield.onpointerdown === onShield) shield.hidden = true; }
   input.addEventListener('input', show);
   input.addEventListener('blur', () => setTimeout(hide, 150));
   input.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });

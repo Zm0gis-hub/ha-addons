@@ -536,6 +536,10 @@ def act_extra_add(d):
     pid = pid or find_or_create_product(d.get("name", ""))
     if not pid:
         raise ValueError("Įrašykite prekės pavadinimą")
+    st = DB.execute("SELECT checked FROM pstate WHERE product_id=?", (pid,)).fetchone()
+    if st and st["checked"]:
+        # prekė jau nupirkta (pažymėta) – įrašoma iš naujo, o ne pridedama prie seno kiekio ir pastabos
+        DB.execute("DELETE FROM extras WHERE product_id=?", (pid,))
     merge_extra(pid, num(d.get("qty")), d.get("unit", "") or "", d.get("note", "") or "", d.get("recipe", "") or "")
     DB.execute("UPDATE pstate SET checked=0, state=NULL WHERE product_id=?", (pid,))
     ensure_pos(pid)
@@ -1295,8 +1299,10 @@ def watch_items():
     semo = {x["id"]: x["emoji"] or "" for x in secs}
     need = {}
 
-    def add(pid, qty, unit, extra):
-        o = need.setdefault(pid, {"a": {}, "extra": False})
+    def add(pid, qty, unit, extra, note=""):
+        o = need.setdefault(pid, {"a": {}, "extra": False, "notes": []})
+        if note:
+            o["notes"].append(note)
         if qty is not None:
             ul = (unit or "").lower()
             if ul == "kg":
@@ -1316,7 +1322,9 @@ def watch_items():
         for i in rows("SELECT * FROM ingredients WHERE recipe_id=? ORDER BY pos, id", (m["rid"],)):
             add(i["product_id"], i["qty"] * f if i["qty"] is not None else None, i["unit"], False)
     for e in rows("SELECT * FROM extras ORDER BY id"):
-        add(e["product_id"], e["qty"], e["unit"], True)
+        add(e["product_id"], e["qty"], e["unit"], True, e["note"] or "")
+    rules = [(r["word"].lower(), r["color"] or "", 1 if r["bold"] else 0)
+             for r in rows("SELECT * FROM note_rules ORDER BY id") if (r["word"] or "").strip()]
     out = []
     for pid, o in need.items():
         p, s_ = prods.get(pid), st.get(pid) or {}
@@ -1329,9 +1337,28 @@ def watch_items():
             continue
         k = " + ".join(t for t in (fmt_amount(q, u) for u, q in o["a"].items()) if t)
         pos = s_.get("pos") if s_.get("pos") is not None else 1e9
-        out.append(((pos, spos.get(p["section_id"], 999), p["name"].lower()),
-                    {"i": pid, "n": p["name"], "k": k, "x": x, "e": semo.get(p["section_id"], "")}))
+        it = {"i": pid, "n": p["name"], "k": k, "x": x, "e": semo.get(p["section_id"], "")}
+        if o["notes"]:
+            it["p"] = note_segments(", ".join(o["notes"]), rules)
+        out.append(((pos, spos.get(p["section_id"], 999), p["name"].lower()), it))
     return [it for _, it in sorted(out, key=lambda t: t[0])]
+
+
+def note_segments(text, rules):
+    """Pastaba laikrodžiui dalimis su spalvomis, kaip programoje (Daugiau → Pastabų paryškinimas):
+    [["tekstas", "#spalva" | "ink" | "", paryškinta 0/1], ...]. Gretimos vienodos dalys sujungiamos."""
+    out = []
+    for tok in re.split(r"([^\W_]+)", text):
+        if not tok:
+            continue
+        t = tok.lower()
+        r = next((r for r in rules if t.startswith(r[0])), None)
+        seg = [tok, r[1], r[2]] if r else [tok, "", 0]
+        if out and out[-1][1:] == seg[1:]:
+            out[-1][0] += tok
+        else:
+            out.append(seg)
+    return out
 
 
 def addon_slug():

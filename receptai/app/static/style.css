@@ -507,3 +507,12 @@ body.typing #toast { bottom: auto; top: calc(env(safe-area-inset-top) + 64px); }
 html.modal-open, html.modal-open body { overflow: hidden; overscroll-behavior: none; }
 #sheet { overscroll-behavior: contain; }
 #sheet-bg, #pop-bg { touch-action: none; overscroll-behavior: none; }
+
+/* ---- Pirkinių įvedimo juosta (1.14.0): nuolatinė, nešokinėja */
+#ins-slot { flex-basis: 100%; }
+#ins-slot:empty { display: none; }
+body.on-list { padding-bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + var(--dock-h, 66px) + 12px); }
+body.typing .addbar.dock { bottom: var(--kb, 0px); }
+body.typing #undo { bottom: calc(var(--kb, 0px) + env(safe-area-inset-bottom) + var(--dock-h, 66px) + 6px); }
+body:not(.on-list) #addform { display: none; }
+#ac-shield { touch-action: none; }
