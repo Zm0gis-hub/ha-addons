@@ -1,5 +1,11 @@
 # Pakeitimai
 
+## 1.9.0
+- 📝 **Aprašymo redagavimo juosta** (kaip įprasta kitose programose): ＋ Įterpti, atšaukti / grąžinti, teksto stilius (Įprastas tekstas, Antraštė, Paantraštė, Citata, Kodo blokas), **paryškinti**, *pasvirasis*, perbraukti, pabraukti, nuoroda, žymeklis, kodas, sąrašas, ⋯ (numeruotas sąrašas, atitraukimas, linija, išvalyti formatavimą). Veikia Ctrl+B / I / U / K. Seni aprašymai lieka kaip buvo.
+- 🖥️ **Platus ekranas (kompiuteris)**: vaizdas per visą plotį. Atidaryta užduotis rodoma dešinėje pusėje, o sąrašas lieka kairėje (pažymėta užduotis paryškinta). Uždaroma ✕ arba Esc. Telefone – kaip anksčiau.
+- 📋 **Nuotraukų įklijavimas**: nukopijuota nuotrauka ar ekrano iškarpa (Ctrl+V / „Įklijuoti“) užduotyje iškart pridedama prie **Failai ir nuotraukos**. Kompiuteryje failus galima ir nutempti pele ant užduoties.
+- 🎨 **Spalvų tema**: ⚙️ Nustatymai → Išvaizda (Automatiškai / Šviesi / Tamsi), įsimenama kiekviename įrenginyje atskirai.
+
 ## 1.8.3
 - 🏠 Skirtukas **Namas** kompaktiškesnis: pridavimo data, „liko X d.“, bendra juosta ir 4 skaitikliai (Būtini darbai / Būtini pirkiniai / Kiti darbai / Kiti pirkiniai) dabar vienoje mažoje kortelėje – 4 skaitikliai vienoje eilutėje.
 - Mažesni filtro mygtukai (Visi / Darbai / Pirkiniai, patalpos) ir tarpai, todėl sąrašas matomas iškart.

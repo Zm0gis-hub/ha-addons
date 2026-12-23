@@ -5,12 +5,33 @@
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const view = $('#view');
+let view = $('#view');   // kur piešiama (plačiame ekrane užduotis piešiama į #pane)
+const mainView = view;
 let S = null;   // visa būsena iš serverio
 let I = {};     // id -> įrašas kiekvienai lentelei
 const UI = (() => { try { return JSON.parse(localStorage.getItem('ukis_ui') || '{}'); } catch (e) { return {}; } })();
 UI.col = UI.col || {}; UI.showDone = UI.showDone || {};
 function saveUI() { try { localStorage.setItem('ukis_ui', JSON.stringify(UI)); } catch (e) { } }
+// tema (Auto / Šviesi / Tamsi) – kiekviename įrenginyje atskirai; perjungia @media (prefers-color-scheme) taisykles
+function applyTheme() {
+  const t = UI.theme || 'auto';
+  const walk = rules => { for (const r of rules) {
+    if (r.media && r.cssRules) {
+      if (r._orig === undefined) r._orig = r.media.mediaText;
+      const o = r._orig;
+      if (/prefers-color-scheme/.test(o)) {
+        const rest = o.replace(/\(prefers-color-scheme:\s*\w+\)\s*(and\s*)?/i, '').replace(/\s*and\s*$/i, '').trim();
+        const on = t === 'auto' ? null : (t === 'dark') === /dark/i.test(o);
+        r.media.mediaText = on === null ? o : on ? (rest || 'all') : 'not all';
+      }
+      walk(r.cssRules);
+    }
+  } };
+  for (const sh of document.styleSheets) { try { walk(sh.cssRules); } catch (e) { } }
+  document.documentElement.style.colorScheme = t === 'auto' ? '' : t;
+  $$('meta[name=theme-color]').forEach(m => { if (!m.dataset.m) m.dataset.m = m.media; m.media = t === 'auto' ? m.dataset.m : (/dark/.test(m.dataset.m) === (t === 'dark') ? 'all' : 'not all'); });
+}
+applyTheme();
 const fileUrl = fn => window.UKIS_FILE_URL ? window.UKIS_FILE_URL(fn) : 'files/' + encodeURIComponent(fn);
 
 const MONTHS_G = ['sausio', 'vasario', 'kovo', 'balandžio', 'gegužės', 'birželio', 'liepos', 'rugpjūčio', 'rugsėjo', 'spalio', 'lapkričio', 'gruodžio'];
@@ -63,7 +84,7 @@ async function load(noRender) {
 let PICK_AT = 0;
 document.addEventListener('click', e => { if (e.target.matches?.('input[type=file]')) PICK_AT = Date.now(); }, true);
 ['change', 'cancel'].forEach(ev => document.addEventListener(ev, e => { if (e.target.matches?.('input[type=file]')) PICK_AT = 0; }, true));
-const busy = () => Date.now() - PICK_AT < 120000 || !$('#sheet').hidden || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) || DRAGGING;
+const busy = () => Date.now() - PICK_AT < 120000 || !$('#sheet').hidden || (document.activeElement && (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable)) || DRAGGING || !!$('.rt-menu');
 setInterval(async () => {
   if (!S || document.hidden || busy()) return;
   try {
@@ -128,27 +149,59 @@ let route = { name: 'list', arg: null };
 function go(hash) { location.hash = hash; }
 window.addEventListener('hashchange', () => {
   // dar neišsaugotą lauką (pavadinimas, aprašymas) išsaugoti prieš uždarant langą
-  const ae = document.activeElement; if (ae && view.contains(ae) && /INPUT|TEXTAREA/.test(ae.tagName)) ae.blur();
-  closeSheet(); render(); scrollTo(0, 0);
+  const ae = document.activeElement; if (ae && (mainView.contains(ae) || $('#pane').contains(ae)) && (/INPUT|TEXTAREA/.test(ae.tagName) || ae.isContentEditable)) ae.blur();
+  const wasSplit = document.body.classList.contains('split');
+  closeSheet(); render();
+  if (!wasSplit && !document.body.classList.contains('split')) scrollTo(0, 0);
 });
 
 function setTop(title, opts = {}) {
+  if (PANE) return; // užduotis dešinėje turi savo viršų
   $('#title').textContent = title;
   $('#back').hidden = !opts.back;
   $('#back').onclick = () => opts.back === true ? (history.length > 1 ? history.back() : go('#list')) : go(opts.back);
   $('#top-actions').innerHTML = opts.actions || '';
 }
+// plačiame ekrane (kompiuteris): visas plotis, o atidaryta užduotis rodoma dešinėje, šalia sąrašo
+const WIDE = matchMedia('(min-width: 1000px)');
+const TABS = ['list', 'soon', 'find', 'well', 'house'];
+let PANE = false;
 function render() {
   if (!S) return;
+  flushNotes();
   const h = (location.hash || '#list').slice(1).split('/');
   route = { name: h[0] || 'list', arg: h[1] };
   const fn = routes[route.name] || routes.list;
   const tab = { soon: 'soon', find: 'find', list: 'list', well: 'well', wellset: 'well', house: 'house', houseset: 'house' }[route.name] || UI.lastTab || 'list';
-  if (['list', 'soon', 'find', 'well', 'house'].includes(route.name)) { UI.lastTab = route.name; saveUI(); }
+  if (TABS.includes(route.name)) { UI.lastTab = route.name; saveUI(); }
   $$('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
-  fn(route.arg);
+  const pane = $('#pane');
+  const split = WIDE.matches && route.name === 'task' && !!I.tasks[route.arg];
+  document.body.classList.toggle('split', split);
+  if (split) {
+    const lt = TABS.includes(UI.lastTab) ? UI.lastTab : 'list';
+    const same = pane.dataset.task === route.arg, py = pane.scrollTop;
+    routes[lt]();
+    $$('[data-task]', mainView).forEach(el => el.classList.toggle('sel', el.dataset.task === route.arg));
+    pane.hidden = false;
+    PANE = true; view = pane;
+    try { routes.task(route.arg); } finally { PANE = false; view = mainView; }
+    pane.dataset.task = route.arg;
+    if (same) pane.scrollTop = py; else pane.scrollTop = 0;
+  } else {
+    if (!pane.hidden) { pane.hidden = true; pane.innerHTML = ''; pane.dataset.task = ''; }
+    fn(route.arg);
+  }
   $$('[data-go]').forEach(el => el.onclick = e => { e.stopPropagation(); go(el.dataset.go); });
 }
+WIDE.addEventListener('change', () => render());
+new ResizeObserver(() => document.documentElement.style.setProperty('--top-h', $('#top').offsetHeight + 'px')).observe($('#top'));
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !document.body.classList.contains('split') || !$('#sheet').hidden || $('.rt-menu')) return;
+  const ae = document.activeElement;
+  if (ae && (ae.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(ae.tagName))) { ae.blur(); return; }
+  go('#' + (UI.lastTab || 'list'));
+});
 
 // ---- užduoties eilutė (naudojama visur)
 function taskRow(t, o = {}) {
@@ -175,7 +228,7 @@ function taskRow(t, o = {}) {
   const bar = subs.length ? `<div class="tk-pb ${pc === 100 ? 'full' : ''}" title="${sd}/${subs.length}"><span><i style="width:${pc}%"></i></span><b>${pc}%</b></div>` : '';
   return `<div class="tk ${t.done ? 'done' : ''} ${di ? 'd-' + di.cls : ''} ${subs.length ? 'has-pb' : ''}" ${o.sortable ? 'data-sort' : ''} data-task="${t.id}">
     <button class="ck" data-ck="${t.id}" aria-label="Atlikta"></button>
-    <div class="grow tk-b" data-open="${t.id}"><div class="tk-t">${esc(t.title)}</div>${t.notes && t.notes.trim() ? `<div class="tk-n">${esc(t.notes.replace(/\s+/g, ' ').trim())}</div>` : ''}${meta.length ? `<div class="tk-m">${meta.join('')}</div>` : ''}</div>
+    <div class="grow tk-b" data-open="${t.id}"><div class="tk-t">${esc(t.title)}</div>${notesText(t.notes).trim() ? `<div class="tk-n">${esc(notesText(t.notes).replace(/\s+/g, ' ').trim())}</div>` : ''}${meta.length ? `<div class="tk-m">${meta.join('')}</div>` : ''}</div>
     ${o.sortable && UI.sortMode ? `<span class="mv2"><button data-mv="${t.id}:-1" aria-label="Aukštyn">▲</button><button data-mv="${t.id}:1" aria-label="Žemyn">▼</button></span>` : ''}
     ${bar}
   </div>`;
@@ -398,7 +451,7 @@ routes.find = () => {
   const draw = () => {
     const qq = (UI.q || '').trim().toLowerCase();
     if (!UI.tag && !qq) { $('#f-res').innerHTML = `<div class="empty"><span class="big">🏷️</span>Pasirinkite žymą arba įrašykite paieškos žodį.<br><span class="small">Žymos tinka vietoms – pvz. „Senukai“: parduotuvėje iškart matysite, ką ten pirkti.</span></div>`; return; }
-    const res = S.tasks.filter(t => (!UI.tag || t.tagIds.includes(UI.tag)) && (!qq || (t.title + ' ' + (t.notes || '')).toLowerCase().includes(qq)) && (!t.done || doneVisible(t)))
+    const res = S.tasks.filter(t => (!UI.tag || t.tagIds.includes(UI.tag)) && (!qq || (t.title + ' ' + notesText(t.notes)).toLowerCase().includes(qq)) && (!t.done || doneVisible(t)))
       .sort((a, b) => a.done - b.done || (I.sections[a.section_id]?.pos ?? 0) - (I.sections[b.section_id]?.pos ?? 0) || a.pos - b.pos);
     $('#f-res').innerHTML = res.length ? `<div class="tk-card" style="margin-top:6px">${res.map(t => taskRow(t, { section: true })).join('')}</div>` : '<div class="empty">Nieko nerasta</div>';
     bindTaskRows($('#f-res'));
@@ -431,7 +484,7 @@ routes.task = id => {
   if (t.due && t.rem.length) extra.push('🔔 ' + (t.rem.length === 1 ? esc(remLabel(t.rem[0].n, t.rem[0].u, !!t.time)) : `${t.rem.length} priminimai`));
   const moved = t.rep && t.rep.type === 'cal' && t.rep.next && t.due && t.rep.next !== t.due;
   const L = t.rep ? logsOf(t.id) : [];
-  view.innerHTML = `
+  view.innerHTML = `${PANE ? `<div class="pane-head"><button class="icon-btn" id="pane-x" aria-label="Uždaryti" title="Uždaryti (Esc)">✕</button><span class="grow muted small">${esc(secLabel(I.sections[t.section_id]))}</span><button class="icon-btn" id="tk-menu" aria-label="Daugiau">⋯</button></div>` : ''}
   <div class="td-head ${t.done ? 'done' : ''}">
     <button class="ck big" id="td-ck" aria-label="Atlikta"></button>
     <textarea id="td-title" rows="1" placeholder="Užduoties pavadinimas">${esc(t.title)}</textarea>
@@ -447,7 +500,7 @@ routes.task = id => {
 
   ${isHouse(t) ? houseCard(t) : ''}
   <h2>📝 Aprašymas</h2>
-  <div class="card"><textarea id="td-notes" class="plain" placeholder="Smulkesnė informacija, telefonai, matmenys…">${esc(t.notes || '')}</textarea></div>
+  <div class="card rt">${rtToolbar()}<div id="td-notes" class="rt-ed" contenteditable="true" spellcheck="true" data-ph="Smulkesnė informacija, telefonai, matmenys…">${notesHtml(t.notes)}</div></div>
 
   <h2>☑ Sub-užduotys${subs.length ? ` <span class="muted small">${subs.filter(s => s.done).length}/${subs.length}</span>` : ''}${subs.length > 1 ? `<button class="btn small ${UI.sortMode ? 'primary' : ''}" id="sub-sort">${UI.sortMode ? 'Baigti' : '↕️ Tvarka'}</button>` : ''}</h2>
   <div class="card" id="subs">${subs.map(s => `<div class="sub ${s.done ? 'done' : ''}" data-sub="${s.id}"><button class="ck sm" data-sck="${s.id}"></button>
@@ -476,6 +529,7 @@ routes.task = id => {
   ti.onblur = async () => { const v = ti.value.trim(); if (!v) { ti.value = t.title; return; } if (v !== t.title) { await saveRow('tasks', { id: t.id, title: v }, true); } };
   $('#td-ck').onclick = () => toggleDone(t);
   $('#tk-menu').onclick = () => taskMenu(t);
+  if ($('#pane-x')) $('#pane-x').onclick = () => go('#' + (UI.lastTab || 'list'));
   $('#td-sec').onclick = () => pickSection(t.section_id, async sid => {
     if (sid === t.section_id) return;
     if (sid !== houseSid()) return saveRow('tasks', { id: t.id, section_id: sid, pos: '' });
@@ -491,9 +545,7 @@ routes.task = id => {
   if ($('#td-done-rep')) { $('#td-done-rep').onclick = () => toggleDone(t); $('#td-skip').onclick = () => toggleDone(t, true); }
   $$('[data-log]').forEach(el => el.onclick = () => { const l = I.task_log[el.dataset.log]; if (confirm(`Ištrinti įrašą „atlikta ${l.date}“ iš istorijos?`)) delRow('task_log', l.id); });
   // aprašymas
-  const no = $('#td-notes');
-  autosize(no, 110); no.oninput = () => autosize(no, 110);
-  no.onblur = async () => { if (no.value !== (t.notes || '')) { await saveRow('tasks', { id: t.id, notes: no.value }, true); toast('Aprašymas išsaugotas'); } };
+  rtBind($('.rt'), t);
   // sub-užduotys
   $$('[data-sck]').forEach(b => b.onclick = () => { const s = I.subtasks[b.dataset.sck]; saveRow('subtasks', { id: s.id, done: s.done ? 0 : 1 }); });
   $$('[data-sti]').forEach(inp => {
@@ -515,11 +567,7 @@ routes.task = id => {
   });
   if ($('#sub-sort')) $('#sub-sort').onclick = () => { UI.sortMode = !UI.sortMode; saveUI(); render(); };
   // failai
-  $('#td-file').onchange = async e => {
-    const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return;
-    for (const f of fs) { const uid = await uploadFile(f, 'Įkeliama: ' + f.name); await api('api/do/file_add', { upload: uid, orig_name: f.name, mime: f.type, task_id: t.id }); }
-    await load(); toast(fs.length > 1 ? `Įkelta failų: ${fs.length}` : 'Įkelta');
-  };
+  $('#td-file').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; attachFiles(t, fs); };
   $$('[data-file]').forEach(el => el.onclick = () => fileViewer(I.files[el.dataset.file]));
   // komentarai
   const cn = $('#com-new'), ct = $('textarea', cn);
@@ -527,6 +575,228 @@ routes.task = id => {
   cn.onsubmit = async e => { e.preventDefault(); const v = ct.value.trim(); if (!v) return; await saveRow('comments', { task_id: t.id, text: v }); };
   $$('[data-com]').forEach(el => el.onclick = () => commentSheet(I.comments[el.dataset.com]));
 };
+
+// ---- failų pridėjimas prie užduoties (mygtukas, įklijavimas Ctrl+V, nutempimas)
+async function attachFiles(t, fs) {
+  fs = fs.filter(Boolean); if (!fs.length) return;
+  flushNotes();
+  for (const f of fs) { const uid = await uploadFile(f, 'Įkeliama: ' + f.name); await api('api/do/file_add', { upload: uid, orig_name: f.name, mime: f.type, task_id: t.id }); }
+  await load(); toast(fs.length > 1 ? `Įkelta failų: ${fs.length}` : (fs[0].pasted ? '📎 Nuotrauka pridėta prie failų' : 'Įkelta'));
+}
+function clipName(f, i) {
+  if (f.name && !/^image\.(png|jpe?g|gif|webp|bmp)$/i.test(f.name)) return f;
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  const ext = ((f.type || 'image/png').split('/')[1] || 'png').replace('jpeg', 'jpg').replace(/\W.*/, '');
+  const nf = new File([f], `Iškarpa ${ds(d)} ${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}${i ? '-' + (i + 1) : ''}.${ext}`, { type: f.type || 'image/png' });
+  nf.pasted = true; return nf;
+}
+const curTask = () => route.name === 'task' ? I.tasks[route.arg] : null;
+document.addEventListener('paste', e => {
+  const t = curTask(); if (!t || !$('#sheet').hidden) return;
+  const fs = [...(e.clipboardData?.items || [])].filter(it => it.kind === 'file').map(it => it.getAsFile()).filter(Boolean);
+  if (!fs.length) return;
+  e.preventDefault();
+  attachFiles(t, fs.map(clipName));
+});
+document.addEventListener('dragover', e => { if (curTask() && [...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); document.body.classList.add('dropping'); } });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
+document.addEventListener('drop', e => {
+  document.body.classList.remove('dropping');
+  const t = curTask(); if (!t || !e.dataTransfer?.files?.length) return;
+  e.preventDefault(); attachFiles(t, [...e.dataTransfer.files]);
+});
+
+// ---- aprašymas su formatavimu (paryškinta, pasvirę, sąrašai, nuorodos…). Saugoma kaip švarus HTML.
+const RT_TAGS = { P: 'p', DIV: 'p', BR: 'br', B: 'b', STRONG: 'b', I: 'i', EM: 'i', U: 'u', S: 's', STRIKE: 's', DEL: 's', A: 'a', MARK: 'mark', CODE: 'code', PRE: 'pre', UL: 'ul', OL: 'ol', LI: 'li', H1: 'h3', H2: 'h3', H3: 'h3', H4: 'h4', H5: 'h4', H6: 'h4', BLOCKQUOTE: 'blockquote', HR: 'hr' };
+const RT_DROP = /^(SCRIPT|STYLE|META|LINK|TITLE|HEAD|IMG|SVG|VIDEO|AUDIO|IFRAME|OBJECT|EMBED|CANVAS|INPUT|BUTTON|SELECT|TEXTAREA|NOSCRIPT|TEMPLATE)$/;
+const isHtmlNotes = s => /<\/?(p|br|b|i|u|s|a|ul|ol|li|h3|h4|mark|code|pre|blockquote|hr)\b[^>]*>/i.test(s || '');
+function rtClean(html) {
+  const src = document.createElement('template'); src.innerHTML = html || '';
+  const out = document.createElement('div');
+  const copy = (from, to) => {
+    for (const n of [...from.childNodes]) {
+      if (n.nodeType === 3) { to.appendChild(document.createTextNode(n.nodeValue.replace(/\u200b/g, ''))); continue; }
+      if (n.nodeType !== 1 || RT_DROP.test(n.tagName)) continue;
+      let tag = RT_TAGS[n.tagName];
+      const st = n.getAttribute('style') || '';
+      let target = to;
+      // stiliai iš įklijuoto teksto (Word, naršyklė) → paprastos žymės
+      const wrap = [];
+      if (n.tagName === 'SPAN' || n.tagName === 'FONT' || tag === 'p') {
+        if (/font-weight:\s*(bold|[6-9]00)/i.test(st)) wrap.push('b');
+        if (/font-style:\s*italic/i.test(st)) wrap.push('i');
+        if (/text-decoration[^;]*underline/i.test(st)) wrap.push('u');
+        if (/text-decoration[^;]*line-through/i.test(st)) wrap.push('s');
+        if (/background(-color)?:\s*(?!transparent|initial|inherit|none|rgba\(0,\s*0,\s*0,\s*0\)|#fff\b|#ffffff|white|rgb\(255,\s*255,\s*255\))[^;]+/i.test(st)) wrap.push('mark');
+      }
+      if (tag) {
+        const el = document.createElement(tag);
+        if (tag === 'a') { const h = n.getAttribute('href') || ''; if (/^(https?:|mailto:|tel:)/i.test(h)) { el.setAttribute('href', h); el.setAttribute('target', '_blank'); el.setAttribute('rel', 'noopener'); } else { copy(n, to); continue; } }
+        to.appendChild(el); target = el;
+      }
+      for (const w of wrap) { const el = document.createElement(w); target.appendChild(el); target = el; }
+      if (tag !== 'br' && tag !== 'hr') copy(n, target);
+    }
+  };
+  copy(src.content, out);
+  // tušti elementai lauk (bet ne <br>, <hr>)
+  $$('b,i,u,s,mark,code,a', out).forEach(el => { if (!el.textContent) el.replaceWith(...el.childNodes); });
+  let h = out.innerHTML.replace(/<p><\/p>/g, '<p><br></p>').trim().replace(/^(<p><br><\/p>)+|(<p><br><\/p>)+$/g, '');
+  if (!out.textContent.trim() && !out.querySelector('hr')) h = '';
+  return h;
+}
+function notesHtml(notes) {
+  if (!notes) return '';
+  if (isHtmlNotes(notes)) return rtClean(notes);
+  return notes.split('\n').map(l => `<p>${esc(l) || '<br>'}</p>`).join(''); // senas paprastas tekstas
+}
+const NT_CACHE = new Map();
+function notesText(notes) {
+  if (!notes || !isHtmlNotes(notes)) return notes || '';
+  if (NT_CACHE.has(notes)) return NT_CACHE.get(notes);
+  const d = document.createElement('div'); d.innerHTML = rtClean(notes.replace(/<(br|\/p|\/li|\/h\d|\/blockquote|\/pre|hr)\b[^>]*>/gi, '$& '));
+  if (NT_CACHE.size > 500) NT_CACHE.clear();
+  NT_CACHE.set(notes, d.textContent); return d.textContent;
+}
+const RT_SVG = {
+  plus: 'M12 5v14M5 12h14', undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11', redo: 'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
+  bold: 'M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8', italic: 'M19 4h-9M14 20H5M15 4 9 20',
+  strike: 'M16 4H9a3 3 0 0 0-2.83 4M14 12a4 4 0 0 1 0 8H6M4 12h16', underline: 'M6 4v6a6 6 0 0 0 12 0V4M4 20h16',
+  link: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',
+  mark: 'm9 11-6 6v3h9l3-3m7-5-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4', code: 'm16 18 6-6-6-6M8 6l-6 6 6 6',
+  list: 'M3 6h.01M3 12h.01M3 18h.01M8 6h13M8 12h13M8 18h13', more: 'M5 12h.01M12 12h.01M19 12h.01', down: 'm6 9 6 6 6-6',
+  style: 'M4 20 9 6l5 14M6 15h6M16 8h5M16 12h5M16 16h5',
+};
+const rtIco = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${RT_SVG[k]}"/></svg>`;
+const RT_BLOCKS = [['p', 'Įprastas tekstas'], ['h3', 'Antraštė'], ['h4', 'Paantraštė'], ['blockquote', 'Citata'], ['pre', 'Kodo blokas']];
+function rtToolbar() {
+  const b = (cmd, ico, title, cls = '') => `<button type="button" class="rt-b ${cls}" data-rt="${cmd}" title="${title}" aria-label="${title}">${rtIco(ico)}</button>`;
+  return `<div class="rt-bar" role="toolbar" aria-label="Teksto formatavimas">
+    ${b('insert', 'plus', 'Įterpti')}<i class="rt-sep"></i>
+    ${b('undo', 'undo', 'Atšaukti (Ctrl+Z)')}${b('redo', 'redo', 'Grąžinti (Ctrl+Y)')}<i class="rt-sep"></i>
+    <button type="button" class="rt-b rt-style" data-rt="block" title="Teksto stilius">${rtIco('style')}<span>Įprastas tekstas</span>${rtIco('down')}</button><i class="rt-sep"></i>
+    ${b('bold', 'bold', 'Paryškinti (Ctrl+B)')}${b('italic', 'italic', 'Pasvirasis (Ctrl+I)')}${b('strikeThrough', 'strike', 'Perbraukti')}${b('underline', 'underline', 'Pabraukti (Ctrl+U)')}
+    ${b('link', 'link', 'Nuoroda (Ctrl+K)')}${b('mark', 'mark', 'Žymeklis')}${b('code', 'code', 'Kodas')}${b('insertUnorderedList', 'list', 'Sąrašas')}
+    ${b('more', 'more', 'Daugiau')}
+  </div>`;
+}
+let NOTES_SAVE = null; // neišsaugoto aprašymo įrašymas (prieš perpiešiant)
+function flushNotes() { if (NOTES_SAVE) NOTES_SAVE(); }
+function rtBind(box, t) {
+  const ed = $('.rt-ed', box), bar = $('.rt-bar', box);
+  try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) { }
+  let savedRange = null;
+  const cur = () => rtClean(ed.innerHTML);
+  let saved = cur();
+  const save = (quiet) => {
+    const v = cur(); if (v === saved) return;
+    saved = v;
+    const live = I.tasks[t.id]; if (live) live.notes = v; t.notes = v;
+    saveRow('tasks', { id: t.id, notes: v }, true).then(() => { if (!quiet) toast('Aprašymas išsaugotas'); if (document.body.classList.contains('split') && !busy()) render(); });
+  };
+  NOTES_SAVE = () => { if (document.body.contains(ed)) save(true); else NOTES_SAVE = null; };
+  let tmr = null;
+  const exec = (cmd, val = null) => { ed.focus(); document.execCommand(cmd, false, val); upd(); };
+  const keepSel = () => { const s = getSelection(); if (s.rangeCount && ed.contains(s.anchorNode)) savedRange = s.getRangeAt(0).cloneRange(); };
+  const restoreSel = () => { ed.focus(); if (savedRange) { const s = getSelection(); s.removeAllRanges(); s.addRange(savedRange); } };
+  const inside = tag => { const s = getSelection(); let n = s.anchorNode; while (n && n !== ed) { if (n.nodeType === 1 && n.tagName === tag) return n; n = n.parentNode; } return null; };
+  const blockOf = () => { const s = getSelection(); let n = s.anchorNode; while (n && n.parentNode !== ed) n = n.parentNode; return n && n.nodeType === 1 ? n.tagName.toLowerCase() : 'p'; };
+  const upd = () => {
+    const s = getSelection(); if (!s.anchorNode || !ed.contains(s.anchorNode)) return;
+    ['bold', 'italic', 'strikeThrough', 'underline', 'insertUnorderedList'].forEach(c => { let on = false; try { on = document.queryCommandState(c); } catch (e) { } $(`[data-rt="${c}"]`, bar).classList.toggle('on', on); });
+    $('[data-rt="link"]', bar).classList.toggle('on', !!inside('A'));
+    $('[data-rt="mark"]', bar).classList.toggle('on', !!inside('MARK'));
+    $('[data-rt="code"]', bar).classList.toggle('on', !!inside('CODE'));
+    const bl = inside('LI') ? 'p' : blockOf();
+    $('.rt-style span', bar).textContent = (RT_BLOCKS.find(x => x[0] === bl) || RT_BLOCKS[0])[1];
+    keepSel();
+  };
+  // apgaubti pažymėtą tekstą žyme (žymeklis, kodas) arba nuimti ją
+  const toggleWrap = tag => {
+    ed.focus();
+    const el = inside(tag.toUpperCase());
+    if (el) { const r = document.createRange(); r.selectNode(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('insertHTML', false, el.innerHTML); upd(); return; }
+    const s = getSelection(); if (!s.rangeCount) return;
+    const r = s.getRangeAt(0);
+    if (r.collapsed) { document.execCommand('insertHTML', false, `<${tag}>\u200b</${tag}>`); upd(); return; }
+    const d = document.createElement('div'); d.appendChild(r.cloneContents());
+    document.execCommand('insertHTML', false, `<${tag}>${d.innerHTML}</${tag}>`); upd();
+  };
+  const addLink = () => {
+    restoreSel();
+    const a = inside('A');
+    const url = prompt('Nuorodos adresas (https://…). Tuščia – pašalinti nuorodą:', a ? a.getAttribute('href') : 'https://');
+    restoreSel();
+    if (url === null) return;
+    if (a && !url.trim()) { const r = document.createRange(); r.selectNode(a); const s = getSelection(); s.removeAllRanges(); s.addRange(r); exec('unlink'); return; }
+    let u = url.trim(); if (!u || u === 'https://') return;
+    if (!/^(https?:|mailto:|tel:)/i.test(u)) u = (/^[^\s@]+@[^\s@]+$/.test(u) ? 'mailto:' : 'https://') + u;
+    const s = getSelection();
+    if (a) { a.setAttribute('href', u); save(true); return; }
+    if (s.isCollapsed) document.execCommand('insertHTML', false, `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(url.trim())}</a>&nbsp;`);
+    else exec('createLink', u);
+    $$('a', ed).forEach(x => { x.target = '_blank'; x.rel = 'noopener'; });
+    upd();
+  };
+  // mažas išskleidžiamas meniu po mygtuku
+  const menu = (btn, items) => {
+    closeMenu();
+    const m = document.createElement('div'); m.className = 'rt-menu';
+    m.innerHTML = items.map((it, i) => it === '-' ? '<hr>' : `<button type="button" data-i="${i}" class="${it.on ? 'on' : ''}">${it.html}</button>`).join('');
+    document.body.appendChild(m);
+    const r = btn.getBoundingClientRect();
+    m.style.top = Math.min(r.bottom + 4, innerHeight - m.offsetHeight - 8) + 'px';
+    m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
+    m.addEventListener('mousedown', e => e.preventDefault());
+    m.onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; closeMenu(); items[+b.dataset.i].fn(); };
+    setTimeout(() => document.addEventListener('pointerdown', closeMenuOut, true), 0);
+  };
+  const ACT = {
+    undo: () => exec('undo'), redo: () => exec('redo'),
+    bold: () => exec('bold'), italic: () => exec('italic'), strikeThrough: () => exec('strikeThrough'), underline: () => exec('underline'),
+    insertUnorderedList: () => exec('insertUnorderedList'),
+    link: addLink, mark: () => toggleWrap('mark'), code: () => toggleWrap('code'),
+    block: btn => { const cur = blockOf(); menu(btn, RT_BLOCKS.map(([tg, l]) => ({ html: `<span class="rt-pv-${tg}">${l}</span>`, on: tg === cur, fn: () => { restoreSel(); exec('formatBlock', `<${tg}>`); } }))); },
+    insert: btn => menu(btn, [
+      { html: '📷 Nuotrauka ar failas', fn: () => $('#td-file').click() },
+      { html: '📋 Įklijuoti nuotrauką <small>Ctrl+V</small>', fn: () => { restoreSel(); toast('Nukopijuokite nuotrauką ar ekrano iškarpą ir paspauskite Ctrl+V – ji atsiras prie „Failai ir nuotraukos“', null, 6000); } },
+      { html: '☑ Sub-užduotis', fn: () => { $('#sub-new input').focus(); } },
+      { html: '📅 Šiandienos data', fn: () => { restoreSel(); exec('insertText', longDate(T())); } },
+      { html: '— Skiriamoji linija', fn: () => { restoreSel(); exec('insertHorizontalRule'); } },
+    ]),
+    more: btn => menu(btn, [
+      { html: '1. Numeruotas sąrašas', fn: () => { restoreSel(); exec('insertOrderedList'); } },
+      { html: '→ Atitraukti', fn: () => { restoreSel(); exec('indent'); } },
+      { html: '← Grąžinti atitraukimą', fn: () => { restoreSel(); exec('outdent'); } },
+      { html: '— Skiriamoji linija', fn: () => { restoreSel(); exec('insertHorizontalRule'); } },
+      '-',
+      { html: '🧹 Išvalyti formatavimą', fn: () => { restoreSel(); exec('removeFormat'); exec('formatBlock', '<p>'); } },
+    ]),
+  };
+  bar.addEventListener('mousedown', e => { if (e.target.closest('.rt-b')) e.preventDefault(); }); // žymeklis lieka tekste
+  bar.onclick = e => { const b = e.target.closest('[data-rt]'); if (!b) return; if (!['insert', 'more', 'block', 'link'].includes(b.dataset.rt) && !ed.contains(getSelection().anchorNode)) { ed.focus(); } ACT[b.dataset.rt](b); };
+  ed.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); keepSel(); addLink(); }
+  });
+  ed.addEventListener('paste', e => {
+    const cd = e.clipboardData; if (!cd || [...cd.items].some(it => it.kind === 'file')) return; // nuotraukos – į failus (žr. document paste)
+    const h = cd.getData('text/html');
+    if (h) { e.preventDefault(); document.execCommand('insertHTML', false, rtClean(h.replace(/<!--[\s\S]*?-->/g, ''))); }
+  });
+  ed.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(() => save(true), 2000); });
+  ed.addEventListener('keyup', upd); ed.addEventListener('mouseup', upd); ed.addEventListener('focus', () => setTimeout(upd, 0));
+  document.addEventListener('selectionchange', function f() { if (!document.body.contains(ed)) return document.removeEventListener('selectionchange', f); if (document.activeElement === ed) upd(); });
+  ed.addEventListener('blur', () => { clearTimeout(tmr); if (!$('.rt-menu')) save(); });
+  // nuoroda: Ctrl+paspaudimas atidaro; telefone – pasiūlymas atidaryti
+  ed.addEventListener('click', e => {
+    const a = e.target.closest('a[href]'); if (!a) return;
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey) return window.open(a.href, '_blank', 'noopener');
+    toast('🔗 ' + a.getAttribute('href'), { label: 'Atidaryti', fn: () => window.open(a.href, '_blank', 'noopener') }, 5000);
+  });
+}
+function closeMenu() { $$('.rt-menu').forEach(m => m.remove()); document.removeEventListener('pointerdown', closeMenuOut, true); }
+function closeMenuOut(e) { if (!e.target.closest('.rt-menu')) closeMenu(); }
 
 // trumpas termino užrašas: „Šiandien 13:00“, „Rytoj“, „Št lapkr. 7“
 function dueShort(t) {
@@ -1269,6 +1539,10 @@ routes.settings = () => {
   setTop('Nustatymai', { back: true });
   const keep = S.settings.done_keep_days ?? 1;
   view.innerHTML = `
+  <h2>🎨 Išvaizda</h2>
+  <div class="card pad"><div class="muted small" style="margin:0 2px 8px">Tema šiame įrenginyje (kompiuteryje ir telefone galima skirtinga).</div>
+    <div class="seg" id="st-theme" style="margin-bottom:0">${[['auto', 'Automatiškai'], ['light', '☀️ Šviesi'], ['dark', '🌙 Tamsi']].map(([k, l]) => `<button type="button" data-th="${k}" class="${(UI.theme || 'auto') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+
   <h2>📁 Sekcijos <button class="btn small" id="st-sec-new">＋ Nauja</button></h2>
   <div class="card list">${sectionsSorted().map((s, i, a) => `<div class="li"><span class="grow t" data-sedit="${s.id}">${esc(secLabel(s))} <span class="muted small">${tasksOf(s.id).filter(t => !t.done).length}</span></span>
     <button class="icon-btn mv" data-smv="${s.id}:-1" ${i === 0 ? 'disabled style="opacity:.25"' : ''}>▲</button><button class="icon-btn mv" data-smv="${s.id}:1" ${i === a.length - 1 ? 'disabled style="opacity:.25"' : ''}>▼</button></div>`).join('')}</div>
@@ -1309,7 +1583,8 @@ routes.settings = () => {
     <label class="li go"><span class="ic">♻️</span><div class="grow"><div class="t">Atkurti iš kopijos</div><div class="s">Dabartiniai duomenys bus pakeisti</div></div><input type="file" id="st-restore" accept=".zip" hidden></label>
     <label class="li go"><span class="ic">📥</span><div class="grow"><div class="t">Importuoti užduotis (.json)</div><div class="s">Tik papildo, nieko netrina</div></div><input type="file" id="st-import" accept=".json,application/json" hidden></label>
   </div>
-  <p class="muted small center" style="margin-top:18px">Ūkis 1.8.1 · Duomenys patenka į Home Assistant atsargines kopijas</p>`;
+  <p class="muted small center" style="margin-top:18px">Ūkis 1.9.0 · Duomenys patenka į Home Assistant atsargines kopijas</p>`;
+  $$('[data-th]', view).forEach(b => b.onclick = () => { UI.theme = b.dataset.th; saveUI(); applyTheme(); $$('[data-th]', view).forEach(x => x.classList.toggle('on', x === b)); });
   $('#st-sec-new').onclick = () => sectionSheet();
   $('#st-tag-new').onclick = () => tagSheet();
   $$('[data-sedit]').forEach(el => el.onclick = () => sectionMenu(I.sections[el.dataset.sedit]));

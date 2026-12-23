@@ -770,6 +770,18 @@ def sensor_loop():
         CHANGED.clear()
 
 
+def notes_text(s):
+    """Aprašymas saugomas kaip HTML (nuo 1.9.0) – kalendoriui paverčiamas paprastu tekstu."""
+    import html as _html
+    s = s or ""
+    if not re.search(r"</?(p|br|b|i|u|s|a|ul|ol|li|h3|h4|mark|code|pre|blockquote|hr)\b", s, re.I):
+        return s
+    s = re.sub(r"<li[^>]*>", "• ", s, flags=re.I)
+    s = re.sub(r"<(br|hr)[^>]*>|</(p|li|h\d|blockquote|pre|ul|ol)>", "\n", s, flags=re.I)
+    s = re.sub(r"<[^>]+>", "", s)
+    return re.sub(r"\n{3,}", "\n\n", _html.unescape(s)).strip()
+
+
 def ics_escape(s):
     return str(s or "").replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
 
@@ -796,7 +808,7 @@ def build_ics():
         lines.extend(["BEGIN:VEVENT", f"UID:{uid}@ukis", f"DTSTAMP:{stamp}",
                       *when_lines(t, day),
                       f"SUMMARY:{ics_escape(t['title'])}",
-                      f"DESCRIPTION:{ics_escape((s.get('emoji', '') + ' ' + s.get('name', '')).strip() + (chr(10) + t['notes'] if t['notes'] else ''))}",
+                      f"DESCRIPTION:{ics_escape((s.get('emoji', '') + ' ' + s.get('name', '')).strip() + (chr(10) + notes_text(t['notes']) if t['notes'] else ''))}",
                       "TRANSP:TRANSPARENT", "END:VEVENT"])
 
     for t in rows("SELECT * FROM tasks WHERE done=0 AND due IS NOT NULL"):
