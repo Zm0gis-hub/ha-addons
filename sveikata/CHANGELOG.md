@@ -1,5 +1,8 @@
 # Pakeitimai
 
+## 1.5.0
+- 🌓 **Spalvų tema**: Nustatymai → Išvaizda – Automatiškai (kaip telefone / kompiuteryje), ☀️ Šviesi arba 🌙 Tamsi. Įsimenama atskirai kiekviename įrenginyje.
+
 ## 1.4.2
 - Iššokantys langai telefone: kol langas atidarytas, fono sąrašas nebejuda tempiant pirštu.
 - Telefono mygtukas „Atgal“ dabar uždaro atidarytą langą, o ne išeina iš priedo.

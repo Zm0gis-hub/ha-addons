@@ -1,5 +1,8 @@
 # Pakeitimai
 
+## 1.3.0
+- 🌓 **Spalvų tema**: Krituliai → Išvaizda (žemiau Nustatymų) – Automatiškai (kaip telefone / kompiuteryje), ☀️ Šviesi arba 🌙 Tamsi. Įsimenama atskirai kiekviename įrenginyje.
+
 ## 1.2.0
 - 🌧️❄️ **Apie kokius kritulius pranešti – pasirenkama**: Krituliai → „Pranešimai“ → varnelės Lietus / Šlapdriba / Sniegas. Pvz. palikite tik lietų, ir apie sniegą pranešimų nebebus.
 - Kritulių tipas dabar nustatomas pagal meteo.lt prognozę artimiausiai vietovei (lietus, šlapdriba, sniegas), o aiškiais atvejais – pagal temperatūrą. Jutiklis turi naują požymį `tipas`.

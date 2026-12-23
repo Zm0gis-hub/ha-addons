@@ -1,4 +1,35 @@
 'use strict';
+
+// ============================================================ tema (Automatiškai / Šviesi / Tamsi)
+// Įsimenama šiame įrenginyje. Stiliuje tamsi tema aprašyta @media (prefers-color-scheme: dark) blokais – juos įjungiame / išjungiame patys.
+const THEME_KEY = 'sekiklis_theme';
+function getTheme() { try { return localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) { return 'auto'; } }
+function applyTheme() {
+  const t = getTheme();
+  const walk = rules => { for (const r of rules) {
+    if (r.media && r.cssRules) {
+      if (r._orig === undefined) r._orig = r.media.mediaText;
+      const o = r._orig;
+      if (/prefers-color-scheme/.test(o)) {
+        const rest = o.replace(/\(prefers-color-scheme:\s*\w+\)\s*(and\s*)?/i, '').replace(/\s*and\s*$/i, '').trim();
+        const on = t === 'auto' ? null : (t === 'dark') === /dark/i.test(o);
+        r.media.mediaText = on === null ? o : on ? (rest || 'all') : 'not all';
+      }
+      walk(r.cssRules);
+    }
+  } };
+  for (const sh of document.styleSheets) { try { walk(sh.cssRules); } catch (e) { } }
+  document.documentElement.style.colorScheme = t === 'auto' ? '' : t;
+}
+function themeSeg() {
+  const t = getTheme();
+  return `<div class="seg" id="theme-seg">${[['auto', 'Automatiškai'], ['light', '☀️ Šviesi'], ['dark', '🌙 Tamsi']].map(([k, l]) => `<button type="button" data-th="${k}" class="${t === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+}
+function bindTheme() {
+  const bs = [...document.querySelectorAll('#theme-seg [data-th]')];
+  bs.forEach(b => b.onclick = () => { try { localStorage.setItem(THEME_KEY, b.dataset.th); } catch (e) { } applyTheme(); bs.forEach(x => x.classList.toggle('on', x === b)); });
+}
+applyTheme();
 let S = null;          // paskutinė serverio būsena
 let openId = null;     // atidarytas prekės lapas
 let sheetKind = null;  // 'item' | 'settings'
@@ -316,8 +347,12 @@ function settingsSheet() {
     <div class="card group">
       <label class="check"><input type="checkbox" id="watchdog" ${s.watchdog ? 'checked' : ''}><span>🐕 Pranešti, jei sekiklis 30 min. nebegali patikrinti parduotuvių</span></label>
     </div>
+    <h3>🌓 Išvaizda</h3>
+    ${themeSeg()}
+    <p class="small muted" style="margin:0">Tema šiame įrenginyje (kompiuteryje ir telefone galima skirtinga).</p>
     <button class="btn block" id="b-close">Uždaryti</button>
   </div>`, 'settings');
+  bindTheme();
   const saveSvc = () => {
     if ($('#ph-all').checked) return act('settings', { services: null }).then(settingsSheet);
     return act('settings', { services: [...document.querySelectorAll('.ph:checked')].map(x => x.value) });

@@ -30,6 +30,7 @@ ul{margin:4px 0 0;padding-left:18px}li{margin:3px 0}
 .ck{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}.ck:first-of-type{border-top:0}
 .ck input{width:22px;height:22px;accent-color:var(--accent);margin:0}.ck .m{display:block}
 .err{color:var(--danger)}.ok{color:var(--ok)}
+.seg{display:flex;background:var(--chip);border-radius:12px;padding:3px;gap:2px}.seg button{flex:1;border:0;background:transparent;padding:8px 6px;border-radius:9px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer}.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;max-width:90%;display:none}
 </style>
 </head>
@@ -43,6 +44,7 @@ ul{margin:4px 0 0;padding-left:18px}li{margin:3px 0}
   </section>
   <section class="card" id="pn"></section>
   <section class="card" id="set"></section>
+  <section class="card"><h2>Išvaizda</h2><div id="thw"></div><p class="m" style="margin:8px 0 0">Tema šiame įrenginyje (kompiuteryje ir telefone galima skirtinga).</p></section>
   <section class="card" id="log"></section>
   <section class="card"><h2>Tikslumo ribos</h2><ul class="m">
     <li>Prognozė patikima maždaug 1 valandai į priekį. Kuo toliau, tuo mažiau tiksli.</li>
@@ -55,6 +57,37 @@ ul{margin:4px 0 0;padding-left:18px}li{margin:3px 0}
 </main>
 <div id="toast"></div>
 <script>
+// ============================================================ tema (Automatiškai / Šviesi / Tamsi)
+// Įsimenama šiame įrenginyje. Stiliuje tamsi tema aprašyta @media (prefers-color-scheme: dark) blokais – juos įjungiame / išjungiame patys.
+const THEME_KEY = 'krituliai_theme';
+function getTheme() { try { return localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) { return 'auto'; } }
+function applyTheme() {
+  const t = getTheme();
+  const walk = rules => { for (const r of rules) {
+    if (r.media && r.cssRules) {
+      if (r._orig === undefined) r._orig = r.media.mediaText;
+      const o = r._orig;
+      if (/prefers-color-scheme/.test(o)) {
+        const rest = o.replace(/\(prefers-color-scheme:\s*\w+\)\s*(and\s*)?/i, '').replace(/\s*and\s*$/i, '').trim();
+        const on = t === 'auto' ? null : (t === 'dark') === /dark/i.test(o);
+        r.media.mediaText = on === null ? o : on ? (rest || 'all') : 'not all';
+      }
+      walk(r.cssRules);
+    }
+  } };
+  for (const sh of document.styleSheets) { try { walk(sh.cssRules); } catch (e) { } }
+  document.documentElement.style.colorScheme = t === 'auto' ? '' : t;
+}
+function themeSeg() {
+  const t = getTheme();
+  return `<div class="seg" id="theme-seg">${[['auto', 'Automatiškai'], ['light', '☀️ Šviesi'], ['dark', '🌙 Tamsi']].map(([k, l]) => `<button type="button" data-th="${k}" class="${t === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+}
+function bindTheme() {
+  const bs = [...document.querySelectorAll('#theme-seg [data-th]')];
+  bs.forEach(b => b.onclick = () => { try { localStorage.setItem(THEME_KEY, b.dataset.th); } catch (e) { } applyTheme(); bs.forEach(x => x.classList.toggle('on', x === b)); });
+}
+applyTheme();
+document.getElementById('thw').innerHTML = themeSeg(); bindTheme();
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hm = (t) => new Date(t * 1000).toLocaleTimeString('lt-LT', {hour: '2-digit', minute: '2-digit'});

@@ -491,3 +491,6 @@ details.fold[open] > summary::before { content: "▾ "; }
 html.modal-open, html.modal-open body { overflow: hidden; overscroll-behavior: none; }
 #sheet { overscroll-behavior: contain; }
 #sheet-bg, #pop-bg { touch-action: none; overscroll-behavior: none; }
+
+/* tema: perjungiklis nustatymuose */
+#theme-seg { margin-bottom: 0; }

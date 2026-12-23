@@ -1,6 +1,37 @@
 /* Rodukas – augintinio priežiūros programa */
 'use strict';
 
+// ============================================================ tema (Automatiškai / Šviesi / Tamsi)
+// Įsimenama šiame įrenginyje. Stiliuje tamsi tema aprašyta @media (prefers-color-scheme: dark) blokais – juos įjungiame / išjungiame patys.
+const THEME_KEY = 'rodukas_theme';
+function getTheme() { try { return localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) { return 'auto'; } }
+function applyTheme() {
+  const t = getTheme();
+  const walk = rules => { for (const r of rules) {
+    if (r.media && r.cssRules) {
+      if (r._orig === undefined) r._orig = r.media.mediaText;
+      const o = r._orig;
+      if (/prefers-color-scheme/.test(o)) {
+        const rest = o.replace(/\(prefers-color-scheme:\s*\w+\)\s*(and\s*)?/i, '').replace(/\s*and\s*$/i, '').trim();
+        const on = t === 'auto' ? null : (t === 'dark') === /dark/i.test(o);
+        r.media.mediaText = on === null ? o : on ? (rest || 'all') : 'not all';
+      }
+      walk(r.cssRules);
+    }
+  } };
+  for (const sh of document.styleSheets) { try { walk(sh.cssRules); } catch (e) { } }
+  document.documentElement.style.colorScheme = t === 'auto' ? '' : t;
+}
+function themeSeg() {
+  const t = getTheme();
+  return `<div class="seg" id="theme-seg">${[['auto', 'Automatiškai'], ['light', '☀️ Šviesi'], ['dark', '🌙 Tamsi']].map(([k, l]) => `<button type="button" data-th="${k}" class="${t === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+}
+function bindTheme() {
+  const bs = [...document.querySelectorAll('#theme-seg [data-th]')];
+  bs.forEach(b => b.onclick = () => { try { localStorage.setItem(THEME_KEY, b.dataset.th); } catch (e) { } applyTheme(); bs.forEach(x => x.classList.toggle('on', x === b)); });
+}
+applyTheme();
+
 // ============================================================ pagalbinės
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -1298,6 +1329,7 @@ routes.settings = () => {
       <a class="li go" href="#profile"><div class="avatar" style="width:48px;height:48px;font-size:26px;${P.photo ? `background-image:url('files/${esc(P.photo)}')` : ''}">${P.photo ? '' : '🐶'}</div><div class="grow"><div class="t">${esc(P.name)}</div><div class="s">Visa informacija, kortelė, lapas veterinarui</div></div></a>
       <label class="li go"><span class="ic">📷</span><span class="grow">Keisti nuotrauką</span><input type="file" id="s-photo" accept="${PHOTO_ACCEPT}" hidden></label>
     </div>
+    <h2>🌓 Išvaizda</h2><div class="card pad"><div class="muted small" style="margin-bottom:10px">Tema šiame įrenginyje (kompiuteryje ir telefone galima skirtinga).</div>${themeSeg()}</div>
     <h2>🔔 Priminimai</h2><div class="card list">
       <div class="li go" id="s-notify"><span class="ic">📱</span><div class="grow"><div class="t">Telefonas ir skiepų priminimai</div><div class="s" id="s-notify-s">${st.notify_service ? esc(st.notify_service.replace('mobile_app_', '')) : 'Telefonas nepasirinktas'}${st.prevention_notify ? ` · skiepai prieš ${st.prevention_days} d.` : ''}</div></div></div>
     </div>
@@ -1312,7 +1344,8 @@ routes.settings = () => {
       <label class="li"><span class="ic">📥</span><div class="grow"><div class="t">Importuoti duomenis (.json)</div><div class="s">Papildo esamus – pvz. Claude paruoštą skiepų ir svorių istoriją</div></div><input type="file" id="s-imp" accept=".json,application/json,text/plain" hidden></label>
       <label class="li"><span class="ic">♻️</span><div class="grow"><div class="t">Atkurti iš atsarginės kopijos (.zip)</div><div class="s">Dėmesio: visi dabartiniai duomenys bus pakeisti</div></div><input type="file" id="s-rest" accept=".zip,application/zip" hidden></label>
     </div>
-    <p class="muted small center" style="margin-top:20px">Rodukas v1.3 · ${S.visits.length} vizitai · ${S.documents.length} failai · ${S.supplies.length} priemonės</p>`;
+    <p class="muted small center" style="margin-top:20px">Rodukas v1.6.0 · ${S.visits.length} vizitai · ${S.documents.length} failai · ${S.supplies.length} priemonės</p>`;
+  bindTheme();
   $('#s-photo').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f || notImage(f)) return; const uid = await uploadFile(f, 'Įkeliama nuotrauka'); await act('profile_photo', { upload: uid, orig_name: f.name }); toast('Nuotrauka pakeista'); };
   $('#s-notify').onclick = notifySheet;
   $('#s-proc-add').onclick = () => procSheet();

@@ -1,6 +1,37 @@
 /* Sveikata – galvos skausmų dienoraštis ir išgerto vandens sekimas */
 'use strict';
 
+// ============================================================ tema (Automatiškai / Šviesi / Tamsi)
+// Įsimenama šiame įrenginyje. Stiliuje tamsi tema aprašyta @media (prefers-color-scheme: dark) blokais – juos įjungiame / išjungiame patys.
+const THEME_KEY = 'sveikata_theme';
+function getTheme() { try { return localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) { return 'auto'; } }
+function applyTheme() {
+  const t = getTheme();
+  const walk = rules => { for (const r of rules) {
+    if (r.media && r.cssRules) {
+      if (r._orig === undefined) r._orig = r.media.mediaText;
+      const o = r._orig;
+      if (/prefers-color-scheme/.test(o)) {
+        const rest = o.replace(/\(prefers-color-scheme:\s*\w+\)\s*(and\s*)?/i, '').replace(/\s*and\s*$/i, '').trim();
+        const on = t === 'auto' ? null : (t === 'dark') === /dark/i.test(o);
+        r.media.mediaText = on === null ? o : on ? (rest || 'all') : 'not all';
+      }
+      walk(r.cssRules);
+    }
+  } };
+  for (const sh of document.styleSheets) { try { walk(sh.cssRules); } catch (e) { } }
+  document.documentElement.style.colorScheme = t === 'auto' ? '' : t;
+}
+function themeSeg() {
+  const t = getTheme();
+  return `<div class="seg" id="theme-seg">${[['auto', 'Automatiškai'], ['light', '☀️ Šviesi'], ['dark', '🌙 Tamsi']].map(([k, l]) => `<button type="button" data-th="${k}" class="${t === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+}
+function bindTheme() {
+  const bs = [...document.querySelectorAll('#theme-seg [data-th]')];
+  bs.forEach(b => b.onclick = () => { try { localStorage.setItem(THEME_KEY, b.dataset.th); } catch (e) { } applyTheme(); bs.forEach(x => x.classList.toggle('on', x === b)); });
+}
+applyTheme();
+
 // ============================================================ pagalbinės
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -996,6 +1027,9 @@ VIEWS.nustatymai = () => {
       <div class="small muted">Vaistai nuo galvos skausmo – kad pažymėti užtektų vieno paspaudimo. Rūšis svarbi ataskaitai gydytojui.</div>
       <div class="card list">${meds().map(m => `<div class="li" data-med="${m.id}"><span class="ico">💊</span><div class="grow"><b>${esc(m.name)}</b> <span class="small muted">${esc(m.dose || '')}</span><div class="small muted">${esc((MED_KINDS[m.kind] || '').split(' (')[0])}</div></div><span class="muted">›</span></div>`).join('') || '<div class="empty">Dar nėra vaistų</div>'}</div></div>
 
+    <div class="card pad stack"><b>🌓 Išvaizda</b>
+      <div class="small muted">Tema šiame įrenginyje (kompiuteryje ir telefone galima skirtinga).</div>${themeSeg()}</div>
+
     <div class="card pad stack" id="nt"><b>🔔 Pranešimai telefone</b>
       <div id="nt-ph" class="small muted">Ieškoma telefonų…</div>
       <div class="tline"><div class="grow"><b>💧 Priminti atsigerti</b><span class="small muted">Tik jei atsiliekate nuo dienos tikslo ir seniai gėrėte. Pranešime – mygtukai „+250 ml“, veikia ir laikrodyje.</span></div><label class="switch"><input type="checkbox" id="nt-wr" ${s.wr_on ? 'checked' : ''}><i></i></label></div>
@@ -1022,6 +1056,7 @@ VIEWS.nustatymai = () => {
       <button class="btn" id="p-leave">🔄 Keisti profilį šiame įrenginyje</button>
       <button class="btn danger" id="p-del">Ištrinti profilį ir visus jo duomenis</button></div>
   </div>`;
+  bindTheme();
   let emoji = p.emoji;
   $('#p-e').onclick = e => { const b = e.target.closest('button'); if (!b) return; emoji = b.textContent; $$('#p-e button').forEach(x => x.classList.toggle('on', x === b)); };
   $('#p-save').onclick = async () => { await act('profile_save', { name: $('#p-n').value, emoji, goal_ml: +$('#p-g').value }); toast('Išsaugota'); };

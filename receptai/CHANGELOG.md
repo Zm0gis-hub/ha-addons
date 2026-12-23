@@ -1,5 +1,8 @@
 # Pakeitimai
 
+## 1.16.0
+- 🌓 **Spalvų tema**: Daugiau → Išvaizda – Automatiškai (kaip telefone / kompiuteryje), ☀️ Šviesi arba 🌙 Tamsi. Įsimenama atskirai kiekviename įrenginyje.
+
 ## 1.15.1
 - Iš naujo įvesta jau nupirkta prekė grįžta į sąrašo apačią (kaip nauja), o ne į savo senąją vietą.
 

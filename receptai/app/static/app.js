@@ -1,6 +1,37 @@
 /* Receptai ir pirkiniai – programos sąsaja */
 'use strict';
 
+// ============================================================ tema (Automatiškai / Šviesi / Tamsi)
+// Įsimenama šiame įrenginyje. Stiliuje tamsi tema aprašyta @media (prefers-color-scheme: dark) blokais – juos įjungiame / išjungiame patys.
+const THEME_KEY = 'receptai_theme';
+function getTheme() { try { return localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) { return 'auto'; } }
+function applyTheme() {
+  const t = getTheme();
+  const walk = rules => { for (const r of rules) {
+    if (r.media && r.cssRules) {
+      if (r._orig === undefined) r._orig = r.media.mediaText;
+      const o = r._orig;
+      if (/prefers-color-scheme/.test(o)) {
+        const rest = o.replace(/\(prefers-color-scheme:\s*\w+\)\s*(and\s*)?/i, '').replace(/\s*and\s*$/i, '').trim();
+        const on = t === 'auto' ? null : (t === 'dark') === /dark/i.test(o);
+        r.media.mediaText = on === null ? o : on ? (rest || 'all') : 'not all';
+      }
+      walk(r.cssRules);
+    }
+  } };
+  for (const sh of document.styleSheets) { try { walk(sh.cssRules); } catch (e) { } }
+  document.documentElement.style.colorScheme = t === 'auto' ? '' : t;
+}
+function themeSeg() {
+  const t = getTheme();
+  return `<div class="mode-switch" id="theme-seg">${[['auto', 'Automatiškai'], ['light', '☀️ Šviesi'], ['dark', '🌙 Tamsi']].map(([k, l]) => `<button type="button" data-th="${k}" class="${t === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+}
+function bindTheme() {
+  const bs = [...document.querySelectorAll('#theme-seg [data-th]')];
+  bs.forEach(b => b.onclick = () => { try { localStorage.setItem(THEME_KEY, b.dataset.th); } catch (e) { } applyTheme(); bs.forEach(x => x.classList.toggle('on', x === b)); });
+}
+applyTheme();
+
 // ------------------------------------------------------------ pagalbinės
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -1210,7 +1241,9 @@ document.addEventListener('visibilitychange', async () => {
 // ------------------------------------------------------------ DAUGIAU
 routes.more = () => {
   setTop('Daugiau');
-  view.innerHTML = `<div class="card" style="overflow:hidden">
+  view.innerHTML = `<div class="card pad" style="margin-bottom:12px"><b>🌓 Išvaizda</b>
+    <div class="muted small" style="margin:4px 0 10px">Tema šiame įrenginyje (kompiuteryje ir telefone galima skirtinga).</div>${themeSeg()}</div>
+  <div class="card" style="overflow:hidden">
     <a class="menu-link" href="#sections"><span>🗂️</span><span>Kategorijos<br><span class="muted small">Pavadinimai ir ženkliukai</span></span></a>
     <a class="menu-link" href="#products"><span>🥕</span><span>Produktai<br><span class="muted small">Kategorija, „visada turima“, sujungimas</span></span></a>
     <a class="menu-link" href="#rules"><span>🎨</span><span>Pastabų paryškinimas<br><span class="muted small">pvz. „Maxima“ – mėlyna, „kuponas“ – balta</span></span></a>
@@ -1219,7 +1252,8 @@ routes.more = () => {
     <a class="menu-link" href="#stats"><span>📊</span><span>Statistika ir istorija</span></a>
     <a class="menu-link" href="#data"><span>💾</span><span>Importas ir eksportas</span></a>
   </div>
-  <p class="muted small center" style="margin-top:20px">Receptai v1.12.1 · ${S.recipes.length} receptai · ${S.products.length} produktai</p>`;
+  <p class="muted small center" style="margin-top:20px">Receptai v1.16.0 · ${S.recipes.length} receptai · ${S.products.length} produktai</p>`;
+  bindTheme();
 };
 
 // --- Parduotuvės skyriai (tempimas aukštyn/žemyn)

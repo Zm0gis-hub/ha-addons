@@ -1,5 +1,8 @@
 # Pakeitimai
 
+## 1.7.0
+- 🌓 **Spalvų tema**: ⚙️ Nustatymai → Išvaizda – Automatiškai (kaip telefone / kompiuteryje), ☀️ Šviesi arba 🌙 Tamsi. Įsimenama atskirai kiekviename įrenginyje.
+
 ## 1.6.0
 - 🇪🇪 **Gameroom Estija** – juodas pultelis (praneša kaip ir kitos parduotuvės).
 - 🇸🇪 **Webhallen Švedija** – juodas pultelis, įjungtas „👁 Tik stebėti“: į Lietuvą jie nesiunčia, bet jų papildymas – ženklas, kad greitai papildys ir kitur. Likučiai imami iš Webhallen sąsajos, kaina rodoma eurais (apytiksliai).
