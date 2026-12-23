@@ -1,5 +1,10 @@
 # Pakeitimai
 
+## 1.9.1
+- 🖍️ Redagavimo juosta pataisyta: **žymeklis** ir **kodas** dabar įjungiami ir išjungiami teisingai (ir pažymėjus dalį teksto), nebelieka dvigubų žymų. Jei niekas nepažymėta – žymeklį nuima ten, kur stovi žymeklis.
+- Sąrašai, antraštės ir „Išvalyti formatavimą“ nebesugadina teksto struktūros; nebeatsiranda balto fono intarpų (tamsioje temoje).
+- 🏦 Pridavimo data: pagrindinė – konkreti data, o dienos skliausteliuose, pvz. „2027 m. kovo 15 d. (liko 82 d.)“ (Namas, juosta sąrašo viršuje ir HA kortelės šablonas).
+
 ## 1.9.0
 - 📝 **Aprašymo redagavimo juosta** (kaip įprasta kitose programose): ＋ Įterpti, atšaukti / grąžinti, teksto stilius (Įprastas tekstas, Antraštė, Paantraštė, Citata, Kodo blokas), **paryškinti**, *pasvirasis*, perbraukti, pabraukti, nuoroda, žymeklis, kodas, sąrašas, ⋯ (numeruotas sąrašas, atitraukimas, linija, išvalyti formatavimą). Veikia Ctrl+B / I / U / K. Seni aprašymai lieka kaip buvo.
 - 🖥️ **Platus ekranas (kompiuteris)**: vaizdas per visą plotį. Atidaryta užduotis rodoma dešinėje pusėje, o sąrašas lieka kairėje (pažymėta užduotis paryškinta). Uždaroma ✕ arba Esc. Telefone – kaip anksčiau.

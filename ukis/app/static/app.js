@@ -618,6 +618,7 @@ function rtClean(html) {
       if (n.nodeType === 3) { to.appendChild(document.createTextNode(n.nodeValue.replace(/\u200b/g, ''))); continue; }
       if (n.nodeType !== 1 || RT_DROP.test(n.tagName)) continue;
       let tag = RT_TAGS[n.tagName];
+      if ((tag === 'p' || /^h\d$/.test(tag || '')) && n.querySelector('ul,ol,p,div,h1,h2,h3,h4,h5,h6,blockquote,pre,li,table')) tag = null; // blokas bloke – išskleisti
       const st = n.getAttribute('style') || '';
       let target = to;
       // stiliai iš įklijuoto teksto (Word, naršyklė) → paprastos žymės
@@ -696,7 +697,7 @@ function rtBind(box, t) {
   };
   NOTES_SAVE = () => { if (document.body.contains(ed)) save(true); else NOTES_SAVE = null; };
   let tmr = null;
-  const exec = (cmd, val = null) => { ed.focus(); document.execCommand(cmd, false, val); upd(); };
+  const exec = (cmd, val = null) => { ed.focus(); document.execCommand(cmd, false, val); fixBlocks(); fixSpans(); upd(); kick(); };
   const keepSel = () => { const s = getSelection(); if (s.rangeCount && ed.contains(s.anchorNode)) savedRange = s.getRangeAt(0).cloneRange(); };
   const restoreSel = () => { ed.focus(); if (savedRange) { const s = getSelection(); s.removeAllRanges(); s.addRange(savedRange); } };
   const inside = tag => { const s = getSelection(); let n = s.anchorNode; while (n && n !== ed) { if (n.nodeType === 1 && n.tagName === tag) return n; n = n.parentNode; } return null; };
@@ -712,15 +713,83 @@ function rtBind(box, t) {
     keepSel();
   };
   // apgaubti pažymėtą tekstą žyme (žymeklis, kodas) arba nuimti ją
-  const toggleWrap = tag => {
-    ed.focus();
-    const el = inside(tag.toUpperCase());
-    if (el) { const r = document.createRange(); r.selectNode(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('insertHTML', false, el.innerHTML); upd(); return; }
-    const s = getSelection(); if (!s.rangeCount) return;
+  // žymeklis / kodas: apgaubti pažymėtą tekstą arba nuimti (veikia ir dalinai pažymėjus)
+  const tagOf = (n, TAG) => { while (n && n !== ed) { if (n.nodeType === 1 && n.tagName === TAG) return n; n = n.parentNode; } return null; };
+  const unwrapEl = el => el.replaceWith(...el.childNodes);
+  const textNodesIn = r => {
+    let sc = r.startContainer, so = r.startOffset, ec = r.endContainer, eo = r.endOffset;
+    if (ec.nodeType === 3 && eo > 0 && eo < ec.length) ec.splitText(eo);
+    if (sc.nodeType === 3 && so > 0 && so < sc.length) { const nn = sc.splitText(so); if (ec === sc) ec = nn; sc = nn; so = 0; }
+    const rr = document.createRange();
+    if (sc.nodeType === 3) rr.setStart(sc, so); else rr.setStart(sc, so);
+    if (ec.nodeType === 3) rr.setEnd(ec, ec === r.endContainer || ec.length <= eo ? Math.min(eo, ec.length) : ec.length); else rr.setEnd(ec, eo);
+    const out = [], tw = document.createTreeWalker(ed, 4); let n;
+    while (n = tw.nextNode()) {
+      if (!n.length || !rr.intersectsNode(n)) continue;
+      if (n === rr.endContainer && rr.endOffset === 0) continue;
+      if (n === rr.startContainer && rr.startOffset >= n.length) continue;
+      out.push(n);
+    }
+    return out;
+  };
+  const toggleInline = (tag, mode) => { // mode: undefined – perjungti, 'off' – tik nuimti
+    const TAG = tag.toUpperCase(), s = getSelection();
+    if (!s.rangeCount || !ed.contains(s.anchorNode)) { ed.focus(); return; }
     const r = s.getRangeAt(0);
-    if (r.collapsed) { document.execCommand('insertHTML', false, `<${tag}>\u200b</${tag}>`); upd(); return; }
-    const d = document.createElement('div'); d.appendChild(r.cloneContents());
-    document.execCommand('insertHTML', false, `<${tag}>${d.innerHTML}</${tag}>`); upd();
+    if (r.collapsed) {
+      const el = tagOf(s.anchorNode, TAG);
+      if (el) { unwrapEl(el); ed.normalize(); }
+      else if (!mode) toast('Pirma pažymėkite tekstą');
+      upd(); kick(); return;
+    }
+    const nodes = textNodesIn(r); if (!nodes.length) return;
+    const wrap = n => { const m = document.createElement(tag); n.parentNode.insertBefore(m, n); m.appendChild(n); };
+    if (mode === 'off' || nodes.every(n => tagOf(n, TAG))) {
+      const set = new Set(nodes);
+      new Set(nodes.map(n => tagOf(n, TAG)).filter(Boolean)).forEach(m => {
+        const keep = [], tw = document.createTreeWalker(m, 4); let n;
+        while (n = tw.nextNode()) if (!set.has(n) && n.length) keep.push(n);
+        unwrapEl(m); keep.forEach(wrap);
+      });
+    } else nodes.filter(n => !tagOf(n, TAG)).forEach(wrap);
+    $$(`${tag} ${tag}`, ed).forEach(unwrapEl);
+    $$(tag, ed).forEach(el => { let nx; while ((nx = el.nextSibling) && nx.nodeType === 1 && nx.tagName === TAG) { el.append(...nx.childNodes); nx.remove(); } });
+    const nr = document.createRange(); nr.setStart(nodes[0], 0); const last = nodes[nodes.length - 1]; nr.setEnd(last, last.length);
+    s.removeAllRanges(); s.addRange(nr);
+    upd(); kick();
+  };
+  // naršyklė kartais įdeda sąrašą ar antraštę į <p> viduje – ištaisyti, kad struktūra būtų teisinga
+  const BLOCK_SEL = 'ul,ol,p,div,h1,h2,h3,h4,h5,h6,blockquote,pre,hr,li';
+  const textPos = (node, off) => { let pos = 0; const tw = document.createTreeWalker(ed, 4); let n; while (n = tw.nextNode()) { if (n === node) return pos + off; pos += n.length; } return null; };
+  const posTo = pos => { const tw = document.createTreeWalker(ed, 4); let n, last = null; while (n = tw.nextNode()) { if (pos <= n.length) return [n, pos]; pos -= n.length; last = n; } return last ? [last, last.length] : [ed, 0]; };
+  const fixBlocks = () => {
+    const bad = $$('p,h3,h4,blockquote,pre', ed).filter(el => [...el.children].some(c => c.matches(BLOCK_SEL)));
+    if (!bad.length) return;
+    const s = getSelection(); let a = null, z = null;
+    if (s.rangeCount && ed.contains(s.anchorNode)) { const r = s.getRangeAt(0); a = r.startContainer.nodeType === 3 ? textPos(r.startContainer, r.startOffset) : null; z = r.endContainer.nodeType === 3 ? textPos(r.endContainer, r.endOffset) : null; }
+    bad.reverse().forEach(el => {
+      const frag = []; let run = null;
+      for (const c of [...el.childNodes]) {
+        if (c.nodeType === 1 && c.matches(BLOCK_SEL)) { run = null; frag.push(c); }
+        else { if (!run) { run = document.createElement(el.tagName === 'P' ? 'p' : el.tagName.toLowerCase()); frag.push(run); } run.appendChild(c); }
+      }
+      el.replaceWith(...frag.filter(f => !(f.tagName === 'P' && !f.textContent.trim() && !f.querySelector('br,hr'))));
+    });
+    if (a != null) { const r = document.createRange(); const [sn, so] = posTo(a); r.setStart(sn, so); const [en, eo] = posTo(z ?? a); r.setEnd(en, eo); s.removeAllRanges(); s.addRange(r); }
+  };
+  const kick = () => { clearTimeout(tmr); tmr = setTimeout(() => save(true), 2000); };
+  // naršyklė rašant kartais prideda <span style=…> (pvz. baltą foną) – sutvarkyti iškart, išlaikant žymeklį
+  const fixSpans = () => {
+    const sp = $$('span,font', ed); if (!sp.length) return;
+    const s = getSelection(); let a = null, z = null;
+    if (s.rangeCount && ed.contains(s.anchorNode)) { const r = s.getRangeAt(0); a = r.startContainer.nodeType === 3 ? textPos(r.startContainer, r.startOffset) : null; z = r.endContainer.nodeType === 3 ? textPos(r.endContainer, r.endOffset) : null; }
+    sp.reverse().forEach(el => {
+      const st = el.getAttribute('style') || '';
+      const bg = /background(-color)?:\s*(?!transparent|initial|inherit|none|rgba\(0,\s*0,\s*0,\s*0\)|#fff\b|#ffffff|white|rgb\(255,\s*255,\s*255\))[^;]+/i.test(st) && !tagOf(el.parentNode, 'MARK');
+      if (bg) { const m = document.createElement('mark'); el.replaceWith(m); m.append(...el.childNodes); } else unwrapEl(el);
+    });
+    ed.normalize();
+    if (a != null) { const r = document.createRange(); const [sn, so] = posTo(a); r.setStart(sn, so); const [en, eo] = posTo(z ?? a); r.setEnd(en, eo); s.removeAllRanges(); s.addRange(r); }
   };
   const addLink = () => {
     restoreSel();
@@ -755,7 +824,7 @@ function rtBind(box, t) {
     undo: () => exec('undo'), redo: () => exec('redo'),
     bold: () => exec('bold'), italic: () => exec('italic'), strikeThrough: () => exec('strikeThrough'), underline: () => exec('underline'),
     insertUnorderedList: () => exec('insertUnorderedList'),
-    link: addLink, mark: () => toggleWrap('mark'), code: () => toggleWrap('code'),
+    link: addLink, mark: () => toggleInline('mark'), code: () => toggleInline('code'),
     block: btn => { const cur = blockOf(); menu(btn, RT_BLOCKS.map(([tg, l]) => ({ html: `<span class="rt-pv-${tg}">${l}</span>`, on: tg === cur, fn: () => { restoreSel(); exec('formatBlock', `<${tg}>`); } }))); },
     insert: btn => menu(btn, [
       { html: '📷 Nuotrauka ar failas', fn: () => $('#td-file').click() },
@@ -770,7 +839,7 @@ function rtBind(box, t) {
       { html: '← Grąžinti atitraukimą', fn: () => { restoreSel(); exec('outdent'); } },
       { html: '— Skiriamoji linija', fn: () => { restoreSel(); exec('insertHorizontalRule'); } },
       '-',
-      { html: '🧹 Išvalyti formatavimą', fn: () => { restoreSel(); exec('removeFormat'); exec('formatBlock', '<p>'); } },
+      { html: '🧹 Išvalyti formatavimą', fn: () => { restoreSel(); exec('removeFormat'); exec('unlink'); restoreSel(); toggleInline('mark', 'off'); keepSel(); restoreSel(); toggleInline('code', 'off'); } },
     ]),
   };
   bar.addEventListener('mousedown', e => { if (e.target.closest('.rt-b')) e.preventDefault(); }); // žymeklis lieka tekste
@@ -783,7 +852,7 @@ function rtBind(box, t) {
     const h = cd.getData('text/html');
     if (h) { e.preventDefault(); document.execCommand('insertHTML', false, rtClean(h.replace(/<!--[\s\S]*?-->/g, ''))); }
   });
-  ed.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(() => save(true), 2000); });
+  ed.addEventListener('input', () => { fixSpans(); kick(); });
   ed.addEventListener('keyup', upd); ed.addEventListener('mouseup', upd); ed.addEventListener('focus', () => setTimeout(upd, 0));
   document.addEventListener('selectionchange', function f() { if (!document.body.contains(ed)) return document.removeEventListener('selectionchange', f); if (document.activeElement === ed) upd(); });
   ed.addEventListener('blur', () => { clearTimeout(tmr); if (!$('.rt-menu')) save(); });
@@ -1374,6 +1443,8 @@ function housePace() {
 }
 const fmtN = (n, up) => ((up ? Math.ceil : Math.floor)(n * 10 + (up ? -1e-9 : 1e-9)) / 10).toString().replace('.', ',');
 const leftTxt = n => n == null ? '' : n > 0 ? `liko ${n} d.` : n === 0 ? 'šiandien!' : `praėjo ${-n} d.`;
+const dueDateTxt = d => { const x = pd(d); return `${x.getFullYear()} m. ${MONTHS_G[x.getMonth()]} ${x.getDate()} d.`; };
+const dueWithLeft = P => P.due ? `${esc(dueDateTxt(P.due))} <span class="h-dl ${P.left < 0 ? 'over' : P.left <= 14 ? 'soon' : ''}">(${esc(leftTxt(P.left))})</span>` : '';
 function hBar(pc, cls = '') { return `<div class="h-bar ${cls} ${pc >= 100 ? 'full' : ''}"><i style="width:${pc}%"></i></div>`; }
 
 // juosta Užduočių ir Artimiausių viršuje
@@ -1382,7 +1453,7 @@ function houseBanner() {
   const P = housePace();
   if (!P.st.n && !P.due) return '';
   return `<div class="card h-banner ${P.warn ? 'warn' : ''}" data-go="#house">
-    <div class="row"><b class="grow">🏠 ${esc(S.settings.house_name || 'Pridavimas')}</b><span class="h-left">${esc(leftTxt(P.left))}</span></div>
+    <div class="row"><b class="grow">🏠 ${esc(S.settings.house_name || 'Pridavimas')}</b><span class="h-left">${dueWithLeft(P)}</span></div>
     <div class="row h-line">${hBar(P.st.pc)}<b>${P.st.pc}%</b></div>
     <div class="s">Būtina: ${P.st.done}/${P.st.n}${P.warn ? ' · ⚠️ tempas per lėtas' : ''}</div></div>`;
 }
@@ -1399,9 +1470,8 @@ routes.house = () => {
   const B = all.filter(t => hcOf(t) === 'butina'), K = all.filter(t => hcOf(t) === 'kita');
   const sB = hStat(B), sK = hStat(K);
   const kindSt = (list, k) => hStat(list.filter(t => (t.kind || 'darbas') === k));
-  const dTxt = P.due ? `<span class="h-dl ${P.left < 0 ? 'over' : P.left <= 14 ? 'soon' : ''}">${esc(leftTxt(P.left))}</span>` : '';
   let h = `<div class="card h-top ${P.warn ? 'warn' : ''}" id="h-due">
-    <div class="row h-head"><span class="k">🏦 ${esc(S.settings.house_name || 'Pridavimas')}</span><span class="grow t">${P.due ? esc(`${P.due.slice(0, 4)} m. ${MONTHS_G[pd(P.due).getMonth()]} ${pd(P.due).getDate()} d.`) : '<span class="muted">data nenustatyta</span>'}</span>${dTxt}</div>
+    <div class="row h-head"><span class="k">🏦 ${esc(S.settings.house_name || 'Pridavimas')}</span><span class="grow t">${P.due ? dueWithLeft(P) : '<span class="muted">data nenustatyta</span>'}</span></div>
     <div class="row h-line">${hBar(sB.pc, 'big')}<b>${sB.pc}%</b></div>
     <div class="s">Būtina atlikta ${sB.done} iš ${sB.n}${P.due && P.rest ? ` · reikia ~${fmtN(P.need, 1)}/sav., dabar ${fmtN(P.rate)}/sav.` : ''}</div>
     ${P.warn ? `<div class="h-warn">⚠️ ${esc(P.warn)}</div>` : P.due && P.st.n && !P.rest ? '<div class="h-ok">✓ Visi būtini darbai atlikti</div>' : ''}
@@ -1525,7 +1595,7 @@ title: 🏠 Namo pabaigimas
 content: |
   {% set a = states.sensor.ukis_pridavimas.attributes %}
   {% set p = states('sensor.ukis_pridavimas') | int(0) %}
-  **{{ a.pavadinimas }}**{% if a.data %} · {{ a.data }} · {% if a.liko_dienu >= 0 %}liko **{{ a.liko_dienu }} d.**{% else %}praėjo {{ -a.liko_dienu }} d.{% endif %}{% endif %}
+  **{{ a.pavadinimas }}**{% if a.data %} · **{{ a.data }}** ({% if a.liko_dienu >= 0 %}liko {{ a.liko_dienu }} d.{% else %}praėjo {{ -a.liko_dienu }} d.{% endif %}){% endif %}
 
   {{ '🟩' * (p // 10) }}{{ '⬜' * (10 - p // 10) }} **{{ p }} %**
 
@@ -1583,7 +1653,7 @@ routes.settings = () => {
     <label class="li go"><span class="ic">♻️</span><div class="grow"><div class="t">Atkurti iš kopijos</div><div class="s">Dabartiniai duomenys bus pakeisti</div></div><input type="file" id="st-restore" accept=".zip" hidden></label>
     <label class="li go"><span class="ic">📥</span><div class="grow"><div class="t">Importuoti užduotis (.json)</div><div class="s">Tik papildo, nieko netrina</div></div><input type="file" id="st-import" accept=".json,application/json" hidden></label>
   </div>
-  <p class="muted small center" style="margin-top:18px">Ūkis 1.9.0 · Duomenys patenka į Home Assistant atsargines kopijas</p>`;
+  <p class="muted small center" style="margin-top:18px">Ūkis 1.9.1 · Duomenys patenka į Home Assistant atsargines kopijas</p>`;
   $$('[data-th]', view).forEach(b => b.onclick = () => { UI.theme = b.dataset.th; saveUI(); applyTheme(); $$('[data-th]', view).forEach(x => x.classList.toggle('on', x === b)); });
   $('#st-sec-new').onclick = () => sectionSheet();
   $('#st-tag-new').onclick = () => tagSheet();

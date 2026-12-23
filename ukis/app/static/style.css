@@ -832,3 +832,6 @@ body.dropping #view, body.dropping #pane { outline: 3px dashed var(--accent); ou
   .tk:hover:not(.sel) { background: color-mix(in srgb, var(--card), var(--chip) 50%); }
 }
 @media (max-width: 999px) { #pane { display: none !important; } }
+/* 1.9.1: pridavimo data – pagrindinė data, dienos skliausteliuose */
+.h-dl { background: none !important; padding: 0; font-size: inherit; }
+.h-banner .h-left { white-space: nowrap; }
