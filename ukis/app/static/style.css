@@ -835,3 +835,28 @@ body.dropping #view, body.dropping #pane { outline: 3px dashed var(--accent); ou
 /* 1.9.1: pridavimo data – pagrindinė data, dienos skliausteliuose */
 .h-dl { background: none !important; padding: 0; font-size: inherit; }
 .h-banner .h-left { white-space: nowrap; }
+
+/* 1.9.2: kompaktiškesnis užduočių sąrašas; plačiame ekrane informacija (terminas ir kt.) – atskirame stulpelyje dešinėje */
+.tk { padding-top: 8px; padding-bottom: 8px; gap: 9px; }
+.tk.has-pb { padding-bottom: 14px; }
+.tk-pb { bottom: 5px; }
+.tk-b { padding-top: 1px; }
+.tk-t { font-size: 16px; line-height: 1.25; }
+.tk-n { margin-top: 1px; font-size: 13.5px; }
+.tk-m { margin-top: 2px; font-size: 13.5px; }
+.tk-side { display: none; }
+@media (min-width: 1000px) {
+  main#view { max-width: 1120px; margin: 0; }
+  body.split main#view { max-width: none; }
+  .tk { align-items: center; }
+  .tk > .ck { align-self: flex-start; }
+  .tk-b .tk-m { display: none; }
+  .tk-side { display: flex; flex: none; width: 250px; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 3px 10px; font-size: 13.5px; color: var(--muted); font-weight: 600; cursor: pointer; text-align: right; }
+  .tk-side .tg { background: var(--chip); border-radius: 999px; padding: 1px 9px; }
+  .tk-side .ico.all { color: var(--ok); }
+  .tk.done .tk-side { opacity: .6; }
+  .tk-pb { right: 278px; }
+  body.split .tk-side { width: 200px; }
+  body.split .tk-pb { right: 228px; }
+}
+.tk-add, .tk-more { padding-top: 9px; padding-bottom: 9px; }

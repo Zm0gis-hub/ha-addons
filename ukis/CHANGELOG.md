@@ -1,5 +1,10 @@
 # Pakeitimai
 
+## 1.9.2
+- 🖥️ Kompiuteryje sąrašas nebeištemptas iki pat dešinio krašto (iki ~1100 px, prasideda kairėje). Atidarius užduotį – kaip ir buvo, užduotis dešinėje.
+- Užduočių sąrašas kompaktiškesnis (mažesni tarpai tarp eilučių).
+- Kompiuteryje terminas („Vėluoja 32 d.“, data, 🔔, 🔁, žymos, 📎 ir kt.) rodomas atskirame stulpelyje dešinėje; pavadinimas ir aprašymas į tą vietą nebeužeina. Telefone – kaip anksčiau.
+
 ## 1.9.1
 - 🖍️ Redagavimo juosta pataisyta: **žymeklis** ir **kodas** dabar įjungiami ir išjungiami teisingai (ir pažymėjus dalį teksto), nebelieka dvigubų žymų. Jei niekas nepažymėta – žymeklį nuima ten, kur stovi žymeklis.
 - Sąrašai, antraštės ir „Išvalyti formatavimą“ nebesugadina teksto struktūros; nebeatsiranda balto fono intarpų (tamsioje temoje).

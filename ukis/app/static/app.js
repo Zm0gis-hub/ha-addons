@@ -229,6 +229,7 @@ function taskRow(t, o = {}) {
   return `<div class="tk ${t.done ? 'done' : ''} ${di ? 'd-' + di.cls : ''} ${subs.length ? 'has-pb' : ''}" ${o.sortable ? 'data-sort' : ''} data-task="${t.id}">
     <button class="ck" data-ck="${t.id}" aria-label="Atlikta"></button>
     <div class="grow tk-b" data-open="${t.id}"><div class="tk-t">${esc(t.title)}</div>${notesText(t.notes).trim() ? `<div class="tk-n">${esc(notesText(t.notes).replace(/\s+/g, ' ').trim())}</div>` : ''}${meta.length ? `<div class="tk-m">${meta.join('')}</div>` : ''}</div>
+    <div class="tk-side" data-open="${t.id}">${meta.join('')}</div>
     ${o.sortable && UI.sortMode ? `<span class="mv2"><button data-mv="${t.id}:-1" aria-label="Aukštyn">▲</button><button data-mv="${t.id}:1" aria-label="Žemyn">▼</button></span>` : ''}
     ${bar}
   </div>`;
@@ -1653,7 +1654,7 @@ routes.settings = () => {
     <label class="li go"><span class="ic">♻️</span><div class="grow"><div class="t">Atkurti iš kopijos</div><div class="s">Dabartiniai duomenys bus pakeisti</div></div><input type="file" id="st-restore" accept=".zip" hidden></label>
     <label class="li go"><span class="ic">📥</span><div class="grow"><div class="t">Importuoti užduotis (.json)</div><div class="s">Tik papildo, nieko netrina</div></div><input type="file" id="st-import" accept=".json,application/json" hidden></label>
   </div>
-  <p class="muted small center" style="margin-top:18px">Ūkis 1.9.1 · Duomenys patenka į Home Assistant atsargines kopijas</p>`;
+  <p class="muted small center" style="margin-top:18px">Ūkis 1.9.2 · Duomenys patenka į Home Assistant atsargines kopijas</p>`;
   $$('[data-th]', view).forEach(b => b.onclick = () => { UI.theme = b.dataset.th; saveUI(); applyTheme(); $$('[data-th]', view).forEach(x => x.classList.toggle('on', x === b)); });
   $('#st-sec-new').onclick = () => sectionSheet();
   $('#st-tag-new').onclick = () => tagSheet();
