@@ -223,9 +223,9 @@ function banner() {
 }
 function bindBanner() {
   const a = activeEp(); if (!a) return;
-  $('[data-bmed]') && ($('[data-bmed]').onclick = () => medQuickSheet(a.id));
-  $('[data-bedit]') && ($('[data-bedit]').onclick = () => episodeSheet(a, null, { step: a.intensity == null ? 0 : 1 }));
-  $('[data-bend]') && ($('[data-bend]').onclick = () => endSheet(a));
+  $('[data-bmed]') && ($('[data-bmed]').onclick = () => medQuickSheet());
+  $('[data-bedit]') && ($('[data-bedit]').onclick = () => episodeSheet(a));
+  $('[data-bend]') && ($('[data-bend]').onclick = () => endEpisode(a));
 }
 
 // ============================================================ VANDUO
@@ -435,10 +435,10 @@ VIEWS.galva = () => {
   bindBanner();
   $('#g-start') && ($('#g-start').onclick = () => startSheet());
   $('#g-new').onclick = () => episodeSheet(null, null, { past: true });
-  $('#g-med').onclick = () => medQuickSheet(a ? a.id : null);
+  $('#g-med').onclick = () => medQuickSheet();
   $('#g-more') && ($('#g-more').onclick = () => { UI.epN = (UI.epN || 25) + 50; saveUI(); render(); });
   bindCalendar();
-  $$('[data-ep]').forEach(c => c.onclick = () => episodeSheet(I.episodes[c.dataset.ep]));
+  $$('[data-ep]').forEach(c => c.onclick = ev => { const t = ev.target.closest('[data-dtag]'); t ? doseSheet(I.doses[t.dataset.dtag]) : episodeSheet(I.episodes[c.dataset.ep]); });
   $$('[data-dose]').forEach(c => c.onclick = () => doseSheet(I.doses[c.dataset.dose]));
 };
 
@@ -446,7 +446,7 @@ function epCard(e) {
   const dz = dosesOf(e.id);
   const tags = [
     e.kind === 'migrena' ? '<span class="tg mig">Migrena</span>' : e.kind ? `<span class="tg">${esc(KIND[e.kind])}</span>` : '',
-    ...dz.map(d => `<span class="tg med">💊 ${esc(I.meds[d.med_id]?.name || '?')} ${EFFECT[d.effect || ''][0]}</span>`),
+    ...dz.map(d => `<span class="tg med" data-dtag="${d.id}">💊 ${esc(I.meds[d.med_id]?.name || '?')} ${EFFECT[d.effect || ''][0]}</span>`),
     ...(e.symptoms || []).slice(0, 3).map(s => `<span class="tg">${esc(s)}</span>`),
     ...(e.triggers || []).slice(0, 2).map(s => `<span class="tg">⚡ ${esc(s)}</span>`),
   ].filter(Boolean).join('');
@@ -532,41 +532,49 @@ function bindCalendar() {
   });
 }
 
-function intsHtml(cur) {
-  let h = '<div class="ints" id="e-int">';
-  for (let i = 0; i <= 10; i++) h += `<button type="button" data-i="${i}" class="${cur === i ? 'on' : ''}" style="${cur === i ? `background:${icol(i)}` : ''}">${i}</button>`;
-  return h + '</div><div class="ints-l"><span>0 – neskauda</span><span>5 – vidutiniškai</span><span>10 – nepakeliamai</span></div>';
+// ---- stiprumas: visur vienodai – trys dideli mygtukai ir (nebūtina) tikslesnė skalė 0–10
+const LVLS = [[3, 'Lengvas', '1–3'], [5, 'Vidutinis', '4–6'], [8, 'Stiprus', '7–10']];
+const lvlOf = i => i == null || i === '' ? null : i <= 3 ? 3 : i <= 6 ? 5 : 8;
+function painHtml(cur, fine = true) {
+  const L = lvlOf(cur);
+  return `<div class="pain3" id="e-int">${LVLS.map(([v, n, r]) => `<button type="button" data-lv="${v}" class="${L === v ? 'on' : ''}" style="--c:${icol(v)}"><b>${n}</b><small>${r}</small></button>`).join('')}</div>
+    ${fine ? `<div class="ints sm" id="e-fine">${Array.from({ length: 11 }, (_, i) => `<button type="button" data-i="${i}" class="${cur === i ? 'on' : ''}" style="${cur === i ? `background:${icol(i)}` : ''}">${i}</button>`).join('')}</div>
+    <div class="ints-l"><span>tiksliau: 0 – neskauda</span><span>10 – nepakeliamai</span></div>` : ''}`;
 }
-function bindInts(el, onPick) {
-  $('#e-int', el).onclick = e => {
-    const b = e.target.closest('[data-i]'); if (!b) return;
-    $$('#e-int button', el).forEach(x => { x.classList.remove('on'); x.style.background = ''; });
-    b.classList.add('on'); b.style.background = icol(+b.dataset.i);
-    if (onPick) onPick(+b.dataset.i);
+function bindPain(el, onPick) {
+  const set = i => {
+    const L = lvlOf(i);
+    $$('#e-int [data-lv]', el).forEach(b => b.classList.toggle('on', +b.dataset.lv === L));
+    $$('#e-fine [data-i]', el).forEach(b => { const on = +b.dataset.i === i; b.classList.toggle('on', on); b.style.background = on ? icol(i) : ''; });
+    onPick && onPick(i);
   };
+  $('#e-int', el).onclick = e => { const b = e.target.closest('[data-lv]'); if (b) set(+b.dataset.lv); };
+  $('#e-fine', el) && ($('#e-fine', el).onclick = e => { const b = e.target.closest('[data-i]'); if (b) set(+b.dataset.i); });
 }
-const intVal = el => { const b = $('#e-int button.on', el); return b ? +b.dataset.i : null; };
 
-// greitas pradžia – tas pats žingsninis langas
-function startSheet() { episodeSheet(null); }
-
-function endSheet(a) {
-  openSheet(`<h3>✔ Galvos skausmas praėjo</h3><div class="stack">
-    <label class="field"><span>Kada praėjo</span><input type="datetime-local" id="x-ts" value="${nowLocal()}"></label>
-    <div><span class="lbl-s">Stipriausias skausmas buvo</span>${intsHtml(a.intensity)}</div>
-    ${dosesOf(a.id).filter(d => !d.effect).map(d => `<div><span class="lbl-s">Ar padėjo 💊 ${esc(I.meds[d.med_id]?.name || '?')} (${hhmm(d.ts)})?</span>${segHtml('x-d' + d.id, { padejo: '✅ Padėjo', is_dalies: '🟡 Iš dalies', nepadejo: '❌ Ne' }, '')}</div>`).join('')}
-    <div class="sheet-actions"><button class="btn" id="x-more">Pildyti daugiau</button><button class="btn primary" id="x-ok">Išsaugoti</button></div></div>`, el => {
-    bindInts(el);
-    const ds_ = dosesOf(a.id).filter(d => !d.effect);
-    ds_.forEach(d => bindSeg($('#x-d' + d.id, el), true));
-    const save = async () => {
-      await api('api/do/save', { t: 'episodes', row: { id: a.id, ended: $('#x-ts', el).value, intensity: intVal(el) } });
-      for (const d of ds_) { const v = segVal($('#x-d' + d.id, el)); if (v) await api('api/do/save', { t: 'doses', row: { id: d.id, effect: v } }); }
-      await load(true);
-    };
-    $('#x-ok', el).onclick = async () => { await save(); closeSheet(); render(); toast('Išsaugota. Sveikatos!'); };
-    $('#x-more', el).onclick = async () => { await save(); render(); episodeSheet(I.episodes[a.id], null, { step: 1 }); };
+// ---- greita pradžia: kada + stiprumas, vienas paspaudimas įrašo
+const WHEN = [[0, 'Dabar'], [30, 'Prieš 30 min'], [60, 'Prieš 1 val'], [120, 'Prieš 2 val'], [180, 'Prieš 3 val']];
+function startSheet() {
+  let ago = 0;
+  openSheet(`<h3>Galvos skausmas</h3><div class="stack">
+    <div><span class="lbl-s">Kada prasidėjo?</span><div class="chips" id="q-when">${WHEN.map(([m, l]) => `<button type="button" class="chip ${m === 0 ? 'on' : ''}" data-m="${m}">${l}</button>`).join('')}</div></div>
+    <div><span class="lbl-s">Kaip stipriai skauda? <span class="muted">– paspaudus įrašoma</span></span>${painHtml(null, false)}</div>
+    <div class="sheet-actions"><button class="btn" data-x>Atšaukti</button><button class="btn" data-full>Pildyti išsamiau</button></div></div>`, el => {
+    $('[data-x]', el).onclick = closeSheet;
+    $('#q-when', el).onclick = ev => { const c = ev.target.closest('[data-m]'); if (!c) return; ago = +c.dataset.m; $$('#q-when .chip', el).forEach(x => x.classList.toggle('on', x === c)); };
+    $('[data-full]', el).onclick = () => episodeSheet(null, null, { start: plusMin(nowLocal(), -ago) });
+    bindPain(el, async i => {
+      const r = await api('api/do/episode_start', { intensity: i, start: plusMin(nowLocal(), -ago) });
+      closeSheet(); await load();
+      toast('Įrašyta. Kai praeis – spauskite „✔ Praėjo“.', { label: 'Pildyti', fn: () => I.episodes[r.id] && episodeSheet(I.episodes[r.id]) }, 5000);
+    });
   });
+}
+
+// ---- „Praėjo“ – vienas paspaudimas (ar padėjo vaistai – paklausiama pranešimu)
+async function endEpisode(a) {
+  await act('episode_end', { id: a.id });
+  toast('Pažymėta: praėjo. Sveikatos!', { label: 'Pataisyti', fn: () => I.episodes[a.id] && episodeSheet(I.episodes[a.id]) }, 5000);
 }
 
 // ============================================================ galvos skausmo pildymas žingsniais
@@ -660,242 +668,247 @@ function miniHead(kind) {
   return `<svg class="mini" viewBox="0 0 36 36">${f}${o}</svg>`;
 }
 
+const shortForm = () => !!S.profile.settings.short_form;
+const MAIN_LOCS = [...SIDES, 'Pakaušis', 'Kaklas'];
+
+// ---- vaisto laukai: visur vienodi (pavadinimas, dozė, rūšis)
+function medFields(m, p = 'v') {
+  return `<div class="fgrid"><label class="field"><span>Pavadinimas</span><input type="text" id="${p}-n" value="${esc(m?.name || '')}" placeholder="pvz. Ibuprofenas"></label>
+      <label class="field"><span>Dozė</span><input type="text" id="${p}-d" value="${esc(m?.dose || '')}" placeholder="pvz. 400 mg"></label></div>
+    <label class="field"><span>Rūšis (svarbu ataskaitai)</span><select id="${p}-k">${Object.entries(MED_KINDS).map(([k, v]) => `<option value="${k}" ${k === (m?.kind || 'nvnu') ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>`;
+}
+const medRead = (el, p = 'v') => ({ name: $(`#${p}-n`, el).value.trim(), dose: $(`#${p}-d`, el).value.trim(), kind: $(`#${p}-k`, el).value });
+async function medCreate(el, p) {
+  const row = medRead(el, p);
+  if (!row.name) { toast('Įrašykite vaisto pavadinimą'); return null; }
+  const r = await api('api/do/save', { t: 'meds', row });
+  await load(true);
+  return r.id;
+}
+
+// ---- išgerto vaisto laukai: visur vienodi (kada, dozė, ar padėjo, pastaba)
+function doseFields(d, p = 'd') {
+  return `<div class="fgrid"><label class="field"><span>Kada išgerta</span><input type="datetime-local" id="${p}-ts" value="${esc(d.ts || '')}"></label>
+      <label class="field"><span>Dozė</span><input type="text" id="${p}-a" value="${esc(d.amount ?? I.meds[d.med_id]?.dose ?? '')}"></label></div>
+    <div><span class="lbl-s">Ar padėjo?</span><div class="seg sm" id="${p}-e">${Object.entries(EFFECT).map(([k, v]) => `<button type="button" data-v="${k}" class="${(d.effect || '') === k ? 'on' : ''}">${v[0]} ${v[1]}</button>`).join('')}</div></div>
+    <label class="field"><span>Pastaba</span><input type="text" id="${p}-no" value="${esc(d.note || '')}"></label>`;
+}
+function bindDoseFields(el, p = 'd') {
+  $(`#${p}-e`, el).onclick = ev => { const b = ev.target.closest('button'); if (!b) return; $$('button', b.parentNode).forEach(x => x.classList.toggle('on', x === b)); };
+}
+const doseRead = (el, p = 'd') => ({ ts: $(`#${p}-ts`, el).value, amount: $(`#${p}-a`, el).value, effect: $(`#${p}-e button.on`, el)?.dataset.v || '', note: $(`#${p}-no`, el).value });
+
+// ---- galvos skausmo langas: viskas viename, papildomi klausimai – „Daugiau (nebūtina)“
 function episodeSheet(e, day, opt = {}) {
   const past = !e && (opt.past || (day && day !== T()));
   const pStart = day && day !== T() ? day + 'T09:00' : plusMin(nowLocal(), -180);
   const w = {
-    start: e ? e.start : (past ? pStart : nowLocal()),
+    start: e ? e.start : (opt.start || (past ? pStart : nowLocal())),
     still: e ? !e.ended : !past,
     ended: e?.ended || (past ? plusMin(pStart, 120) : ''),
     intensity: e?.intensity ?? null, kind: e?.kind ?? null,
     locs: [...(e?.locs || [])], chars: [...(e?.chars || [])], symptoms: [...(e?.symptoms || [])],
     triggers: [...(e?.triggers || [])], relief: [...(e?.relief || [])], impact: e?.impact || '', notes: e?.notes || '',
     dz: e ? dosesOf(e.id).map(d => ({ ...d })) : [],
-    back: false,
+    back: false, open: -1,
   };
   const quickStart = !e && !past;
-  let step = opt.step || 0, el;
+  const short = shortForm();
+  let el;
+  const moreCount = () => [w.locs.some(v => !MAIN_LOCS.includes(v)), w.chars.length, w.kind != null && w.kind !== '', w.symptoms.length, w.triggers.length, w.relief.length, w.impact, w.notes].filter(Boolean).length;
 
-  const STEPS = [
-    {
-      t: 'Kaip stipriai skauda?', h: () => `
-      <div class="pain-big" id="wz-ib"><b>${w.intensity ?? '–'}</b><span>${iword(w.intensity)}</span></div>
-      <input type="range" min="0" max="10" step="1" id="wz-r" class="painrange${w.intensity == null ? ' unset' : ''}" value="${w.intensity ?? 5}">
-      <div class="ints-l"><span>0</span><span>5</span><span>10</span></div>
-      ${quickStart ? `<span class="lbl-s" style="margin-top:14px">Kada prasidėjo?</span>
-        <div class="chips" id="wz-when">${[[0, 'Dabar'], [30, 'Prieš 30 min'], [60, 'Prieš 1 val'], [120, 'Prieš 2 val'], [180, 'Prieš 3 val']].map(([m, l]) => `<button type="button" class="chip" data-m="${m}">${l}</button>`).join('')}</div>
-        <label class="field" style="margin-top:8px"><span>Pradžia</span><input type="datetime-local" id="wz-s" value="${esc(w.start)}"></label>`
-        : `<div class="fgrid" style="margin-top:14px"><label class="field"><span>Pradžia</span><input type="datetime-local" id="wz-s" value="${esc(w.start)}"></label>
-        <label class="field"><span>Pabaiga</span><input type="datetime-local" id="wz-e" value="${esc(w.ended)}" ${w.still ? 'disabled' : ''}></label></div>
-        <label class="check"><input type="checkbox" id="wz-on" ${w.still ? 'checked' : ''}> Dar skauda</label>`}`,
-      b: () => {
-        const r = $('#wz-r', el), big = $('#wz-ib', el);
-        const paint = () => { const i = w.intensity; big.style.setProperty('--c', icol(i)); $('b', big).textContent = i ?? '–'; $('span', big).textContent = iword(i); r.style.setProperty('--c', icol(i)); };
-        paint();
-        r.oninput = () => { w.intensity = +r.value; r.classList.remove('unset'); paint(); big.animate && big.animate([{ transform: 'scale(1.08)' }, { transform: 'scale(1)' }], { duration: 180 }); };
-        $('#wz-s', el).onchange = ev => { w.start = ev.target.value; $$('#wz-when .chip', el).forEach(c => c.classList.remove('on')); };
-        $('#wz-when', el) && ($('#wz-when', el).onclick = ev => { const c = ev.target.closest('[data-m]'); if (!c) return; w.start = plusMin(nowLocal(), -c.dataset.m); $('#wz-s', el).value = w.start; $$('#wz-when .chip', el).forEach(x => x.classList.toggle('on', x === c)); });
-        $('#wz-e', el) && ($('#wz-e', el).onchange = ev => { w.ended = ev.target.value; });
-        $('#wz-on', el) && ($('#wz-on', el).onchange = ev => { w.still = ev.target.checked; $('#wz-e', el).disabled = w.still; if (!w.still && !w.ended) { w.ended = nowLocal() > w.start ? nowLocal() : plusMin(w.start, 120); $('#wz-e', el).value = w.ended; } });
-      },
-    },
-    {
-      t: 'Kur skauda?', h: () => {
-        const tile = v => `<button type="button" class="wt${w.locs.includes(v) ? ' on' : ''}" data-l="${esc(v)}"><i>${miniHead(v)}</i><span>${esc(SIDE_LBL[v] || v)}</span></button>`;
-        const extra = usedVals('locs', LOCS).filter(v => !LOCS.includes(v)).concat(w.locs.filter(v => !LOCS.includes(v)));
-        return `<div class="headbox">
-          <div class="head-view">${headSvg(w.locs, w.back)}</div>
-          <div class="head-side">
-            <button type="button" class="btn small" id="wz-rot">↻ ${w.back ? 'Iš priekio' : 'Iš nugaros'}</button>
-            <div class="legend"><span><i class="on"></i>Skauda</span><span><i></i>Kitos sritys</span></div>
-          </div></div>
-          <div class="small muted head-sel">${w.locs.length ? 'Pažymėta: ' + w.locs.map(v => esc(SIDE_LBL[v] || v)).join(', ') : `Paspauskite vietą ant galvos${w.back ? '' : ' (pakaušis – apsukus galvą)'}`}</div>
-          <span class="lbl-s">Kuri pusė?</span>
-          <div class="wtiles">${SIDES.map(tile).join('')}</div>
-          <span class="lbl-s" style="margin-top:12px">Dar</span>
-          <div class="wtiles">${tile('Pakaušis')}${tile('Kaklas')}</div>
-          <div style="margin-top:8px">${tilesHtml('wz-lx', [...new Set(extra)], w.locs.filter(v => !LOCS.includes(v)))}</div>`;
-      },
-      b: () => {
-        const redraw = () => { $('.wz-body', el).innerHTML = STEPS[1].h(); STEPS[1].b(); };
-        const flip = v => {
-          const i = w.locs.indexOf(v);
-          if (i >= 0) w.locs.splice(i, 1);
-          else {
-            if (SIDES.includes(v)) w.locs = w.locs.filter(x => !SIDES.includes(x)); // pusė – tik viena
-            w.locs.push(v);
-          }
-          redraw();
-        };
-        $$('.zone', el).forEach(z => z.onclick = () => flip(z.dataset.z));
-        $$('[data-l]', el).forEach(b => b.onclick = () => flip(b.dataset.l));
-        $('#wz-rot', el).onclick = () => {
-          w.back = !w.back; redraw();
-          const h = $('.head-view svg', el);
-          h.animate && h.animate([{ transform: 'rotateY(90deg)', opacity: .3 }, { transform: 'rotateY(0)', opacity: 1 }], { duration: 260, easing: 'ease-out' });
-        };
-        bindTiles($('#wz-lx', el), () => { w.locs = w.locs.filter(v => LOCS.includes(v)).concat(tileVals($('#wz-lx', el))); });
-      },
-    },
-    {
-      t: 'Koks tai skausmas?', h: () => `${tilesHtml('wz-c', usedVals('chars', CHARS), w.chars)}
-      <span class="lbl-s" style="margin-top:16px">Kaip manote, kas tai?</span>${tilesHtml('wz-k', KIND, w.kind, false, KIND_ICON)}`,
-      b: () => { bindTiles($('#wz-c', el), () => { w.chars = tileVals($('#wz-c', el)); }); bindTiles($('#wz-k', el), () => { w.kind = tileVal($('#wz-k', el)); }); },
-    },
-    {
-      t: 'Kiti simptomai', h: () => tilesHtml('wz-y', usedVals('symptoms', SYMPTOMS), w.symptoms),
-      b: () => bindTiles($('#wz-y', el), () => { w.symptoms = tileVals($('#wz-y', el)); }),
-    },
-    {
-      t: 'Kas galėjo išprovokuoti?', h: () => tilesHtml('wz-t', usedVals('triggers', TRIGGERS), w.triggers),
-      b: () => bindTiles($('#wz-t', el), () => { w.triggers = tileVals($('#wz-t', el)); }),
-    },
-    {
-      t: 'Vaistai', h: () => `
-      <div class="wtiles" id="wz-m">${meds().map(m => `<button type="button" class="wt" data-m="${m.id}"><i>💊</i><span>${esc(m.name)}${m.dose ? `<small>${esc(m.dose)}</small>` : ''}</span></button>`).join('')}<button type="button" class="wt add" data-new><i>＋</i><span>Naujas vaistas</span></button></div>
-      <div class="small muted" style="margin:6px 2px 10px">Paspauskite išgertą vaistą – bus pridėtas žemiau.</div>
-      <div id="wz-dz"></div>`,
-      b: () => {
-        const draw = () => {
-          const list = w.dz.map((d, i) => [d, i]).filter(([d]) => !d.removed);
-          $('#wz-dz', el).innerHTML = list.map(([d, i]) => `<div class="card wdose" data-i="${i}"><div class="row"><b class="grow">💊 ${esc(I.meds[d.med_id]?.name || '?')}</b><input type="time" value="${esc((d.ts || '').slice(11, 16))}" data-k="t"><button type="button" class="x" data-k="rm" aria-label="Pašalinti">✕</button></div>
-            <div class="seg sm" data-k="eff">${Object.entries(EFFECT).map(([k, v]) => `<button type="button" data-v="${k}" class="${(d.effect || '') === k ? 'on' : ''}">${v[0]} ${v[1]}</button>`).join('')}</div></div>`).join('') || '<div class="empty small">Vaistų nepažymėta</div>';
-          $$('.wdose', el).forEach(c => {
-            const d = w.dz[+c.dataset.i];
-            $('[data-k=rm]', c).onclick = () => { d.removed = true; draw(); };
-            $('[data-k=t]', c).onchange = ev => { d.ts = (d.ts || w.start).slice(0, 11) + ev.target.value; };
-            $('[data-k=eff]', c).onclick = ev => { const b = ev.target.closest('button'); if (!b) return; d.effect = b.dataset.v; $$('button', b.parentNode).forEach(x => x.classList.toggle('on', x === b)); };
-          });
-        };
-        draw();
-        $('#wz-m', el).onclick = async ev => {
-          const b = ev.target.closest('.wt'); if (!b) return;
-          if (b.hasAttribute('data-new')) {
-            if ($('.wt-in', el)) return;
-            b.insertAdjacentHTML('afterend', '<span class="wt-in"><input type="text" placeholder="Pavadinimas"><input type="text" placeholder="Dozė" style="max-width:90px"><button type="button" class="btn small primary">✓</button></span>');
-            const box = $('.wt-in', el); $('input', box).focus();
-            $('button', box).onclick = async () => {
-              const [n_, d_] = $$('input', box).map(x => x.value.trim());
-              if (!n_) return toast('Įrašykite pavadinimą');
-              const res = await api('api/do/save', { t: 'meds', row: { name: n_, dose: d_, kind: 'nvnu' } });
-              await load(true);
-              w.dz.push({ med_id: res.id, ts: w.still ? nowLocal() : w.start, effect: '' });
-              render_();
-            };
-            return;
-          }
-          w.dz.push({ med_id: +b.dataset.m, ts: w.still ? nowLocal() : w.start, effect: '' });
-          b.animate && b.animate([{ transform: 'scale(.9)' }, { transform: 'scale(1)' }], { duration: 160 });
-          draw();
-        };
-      },
-    },
-    {
-      t: 'Kaip baigėsi?', h: () => `<span class="lbl-s">Kas padėjo (be vaistų)</span>${tilesHtml('wz-rl', usedVals('relief', RELIEF), w.relief)}
-      <span class="lbl-s" style="margin-top:16px">Kaip paveikė dieną</span>${tilesHtml('wz-i', IMPACT, w.impact, false, IMPACT_ICON)}
-      <label class="field" style="margin-top:14px"><span>Pastabos</span><textarea id="wz-n" placeholder="pvz. ką valgėte, kaip miegojote, kas vyko">${esc(w.notes)}</textarea></label>`,
-      b: () => {
-        bindTiles($('#wz-rl', el), () => { w.relief = tileVals($('#wz-rl', el)); });
-        bindTiles($('#wz-i', el), () => { w.impact = tileVal($('#wz-i', el)) || ''; });
-        $('#wz-n', el).oninput = ev => { w.notes = ev.target.value; };
-      },
-    },
-  ];
-  const filled = i => [w.intensity != null, w.locs.length, w.chars.length || w.kind != null, w.symptoms.length, w.triggers.length, w.dz.some(d => !d.removed), w.relief.length || w.impact || w.notes][i];
+  // --- kur skauda (pusė + pakaušis / kaklas)
+  const locHtml = () => {
+    const tile = v => `<button type="button" class="wt sm${w.locs.includes(v) ? ' on' : ''}" data-l="${esc(v)}"><i>${miniHead(v)}</i><span>${esc(SIDE_LBL[v] || v)}</span></button>`;
+    return `<div class="wtiles sm">${MAIN_LOCS.map(tile).join('')}</div>`;
+  };
+  const flip = v => {
+    const i = w.locs.indexOf(v);
+    if (i >= 0) w.locs.splice(i, 1);
+    else { if (SIDES.includes(v)) w.locs = w.locs.filter(x => !SIDES.includes(x)); w.locs.push(v); }
+    drawLoc(); drawHead();
+  };
+  const drawLoc = () => { $('#ep-loc', el).innerHTML = locHtml(); $$('#ep-loc [data-l]', el).forEach(b => b.onclick = () => flip(b.dataset.l)); };
 
-  const save = async () => {
-    const s = w.start;
-    if (!s) { step = 0; render_(); return toast('Nurodykite pradžią'); }
-    const end = w.still ? '' : (w.ended || plusMin(s, 120));
-    if (end && end < s) { step = 0; render_(); return toast('Pabaiga ankstesnė už pradžią'); }
-    if (w.still && S.episodes.some(x => !x.ended && (!e || x.id !== e.id))) return toast('Jau yra nebaigtas įrašas – pirmiausia pažymėkite jį „Praėjo“');
-    const row = { start: s, ended: end, intensity: w.intensity, kind: w.kind ?? '', locs: w.locs, chars: w.chars, symptoms: w.symptoms,
-      triggers: w.triggers, relief: w.relief, impact: w.impact, notes: w.notes };
-    if (e) row.id = e.id;
-    const r = await api('api/do/save', { t: 'episodes', row });
-    const eid = e ? e.id : r.id;
+  // --- galvos piešinys (tikslesnė vieta) – „Daugiau“ dalyje
+  const drawHead = () => {
+    const box = $('#ep-head', el); if (!box) return;
+    box.innerHTML = `<div class="headbox"><div class="head-view">${headSvg(w.locs, w.back)}</div>
+      <div class="head-side"><button type="button" class="btn small" id="wz-rot">↻ ${w.back ? 'Iš priekio' : 'Iš nugaros'}</button></div></div>
+      <div class="small muted head-sel">${w.locs.length ? 'Pažymėta: ' + w.locs.map(v => esc(SIDE_LBL[v] || v)).join(', ') : 'Paspauskite vietą ant galvos'}</div>`;
+    $$('.zone', box).forEach(z => z.onclick = () => flip(z.dataset.z));
+    $('#wz-rot', box).onclick = () => {
+      w.back = !w.back; drawHead();
+      const h = $('.head-view svg', box);
+      h.animate && h.animate([{ transform: 'rotateY(90deg)', opacity: .3 }, { transform: 'rotateY(0)', opacity: 1 }], { duration: 260, easing: 'ease-out' });
+    };
+  };
+
+  // --- vaistai
+  const syncOpen = () => { if (w.open < 0 || !$('#ep-dz .dz-ed', el)) return; Object.assign(w.dz[w.open], doseRead($('#ep-dz', el), 'ed')); };
+  const drawDoses = () => {
+    const list = w.dz.map((d, i) => [d, i]).filter(([d]) => !d.removed);
+    $('#ep-dz', el).innerHTML = list.map(([d, i]) => `<div class="card wdose${w.open === i ? ' open' : ''}" data-i="${i}">
+      <div class="row dz-h"><b class="grow">💊 ${esc(I.meds[d.med_id]?.name || '?')} <span class="small muted">${esc(hhmm(d.ts))}${d.amount ? ' · ' + esc(d.amount) : ''}</span></b><span title="${EFFECT[d.effect || ''][1]}">${EFFECT[d.effect || ''][0]}</span><button type="button" class="x" data-k="rm" aria-label="Pašalinti">✕</button></div>
+      ${w.open === i ? `<div class="dz-ed stack">${doseFields(d, 'ed')}</div>` : ''}</div>`).join('') || '<div class="empty small">Vaistų nepažymėta</div>';
+    $$('#ep-dz .wdose', el).forEach(c => {
+      const i = +c.dataset.i;
+      $('[data-k=rm]', c).onclick = ev => { ev.stopPropagation(); syncOpen(); w.dz[i].removed = true; if (w.open === i) w.open = -1; drawDoses(); };
+      $('.dz-h', c).onclick = () => { syncOpen(); w.open = w.open === i ? -1 : i; drawDoses(); };
+    });
+    $('#ep-dz .dz-ed', el) && bindDoseFields($('#ep-dz', el), 'ed');
+  };
+  const addDose = mid => { syncOpen(); w.dz.push({ med_id: mid, ts: w.still ? nowLocal() : w.start, amount: I.meds[mid]?.dose || '', effect: '', note: '' }); w.open = -1; drawDoses(); };
+
+  const html = `<h3>${e ? '🤕 ' + esc(dayRel(e.start.slice(0, 10))) + ', ' + hhmm(e.start) : past ? 'Praėjęs galvos skausmas' : 'Galvos skausmas'}</h3><div class="stack ep-form">
+    <div>${quickStart ? `<span class="lbl-s">Kada prasidėjo?</span>
+        <div class="chips" id="ep-when">${WHEN.map(([m, l]) => `<button type="button" class="chip" data-m="${m}">${l}</button>`).join('')}</div>
+        <label class="field" style="margin-top:8px"><span>Pradžia</span><input type="datetime-local" id="ep-s" value="${esc(w.start)}"></label>`
+      : `<div class="fgrid"><label class="field"><span>Pradžia</span><input type="datetime-local" id="ep-s" value="${esc(w.start)}"></label>
+        <label class="field"><span>Pabaiga</span><input type="datetime-local" id="ep-e" value="${esc(w.ended)}" ${w.still ? 'disabled' : ''}></label></div>
+        <label class="check"><input type="checkbox" id="ep-on" ${w.still ? 'checked' : ''}> Dar skauda</label>`}</div>
+    <div><span class="lbl-s">Kaip stipriai?</span>${painHtml(w.intensity)}</div>
+    <div><span class="lbl-s">Kur skauda?</span><div id="ep-loc"></div></div>
+    <div><span class="lbl-s">Vaistai</span>
+      <div class="wtiles sm" id="ep-m">${meds().map(m => `<button type="button" class="wt sm" data-m="${m.id}"><i>💊</i><span>${esc(m.name)}${m.dose ? `<small>${esc(m.dose)}</small>` : ''}</span></button>`).join('')}<button type="button" class="wt sm add" data-new><i>＋</i><span>Naujas vaistas</span></button></div>
+      <div id="ep-newmed"></div><div id="ep-dz" style="margin-top:8px"></div></div>
+    ${short ? '' : `<details class="more" id="ep-more" ${opt.more ? 'open' : ''}><summary>Daugiau (nebūtina)<span class="small muted" id="ep-mc">${moreCount() ? ' · užpildyta ' + moreCount() : ''}</span></summary><div class="stack" style="margin-top:10px">
+      <div><span class="lbl-s">Tiksliau, kur skauda</span><div id="ep-head"></div></div>
+      <div><span class="lbl-s">Koks tai skausmas?</span>${tilesHtml('wz-c', usedVals('chars', CHARS), w.chars)}</div>
+      <div><span class="lbl-s">Kaip manote, kas tai?</span>${tilesHtml('wz-k', KIND, w.kind, false, KIND_ICON)}</div>
+      <div><span class="lbl-s">Kiti simptomai</span>${tilesHtml('wz-y', usedVals('symptoms', SYMPTOMS), w.symptoms)}</div>
+      <div><span class="lbl-s">Kas galėjo išprovokuoti?</span>${tilesHtml('wz-t', usedVals('triggers', TRIGGERS), w.triggers)}</div>
+      <div><span class="lbl-s">Kas padėjo (be vaistų)</span>${tilesHtml('wz-rl', usedVals('relief', RELIEF), w.relief)}</div>
+      <div><span class="lbl-s">Kaip paveikė dieną</span>${tilesHtml('wz-i', IMPACT, w.impact, false, IMPACT_ICON)}</div>
+      <label class="field"><span>Pastabos</span><textarea id="wz-n" placeholder="pvz. ką valgėte, kaip miegojote, kas vyko">${esc(w.notes)}</textarea></label>
+    </div></details>`}
+    <div class="sheet-actions">${e ? '<button class="btn danger" data-del>Ištrinti</button>' : '<button class="btn" data-x>Atšaukti</button>'}<button class="btn primary" data-ok>Išsaugoti</button></div></div>`;
+
+  // neužbaigtas „Kita“ įvedimas – patvirtinti prieš saugant
+  const commit = () => $$('.wt-in', el).forEach(b => { if ($('input', b).value.trim()) $('button', b).click(); });
+
+  const doSave = async (row, eid) => {
+    const r = await api('api/do/save', { t: 'episodes', row: eid ? { ...row, id: eid } : row });
+    eid = eid || r.id;
     for (const d of w.dz) {
       if (d.removed) { if (d.id) await api('api/do/delete', { t: 'doses', id: d.id }); continue; }
       if (!d.med_id) continue;
-      const dr = { episode_id: eid, med_id: d.med_id, ts: d.ts || s, effect: d.effect || '' };
-      if (d.id) dr.id = d.id; else dr.amount = I.meds[d.med_id]?.dose || '';
+      const dr = { episode_id: eid, med_id: d.med_id, ts: d.ts || row.start, amount: d.amount ?? '', effect: d.effect || '', note: d.note || '' };
+      if (d.id) dr.id = d.id;
       await api('api/do/save', { t: 'doses', row: dr });
     }
     closeSheet(); await load();
     toast(w.still && !e ? 'Įrašyta. Kai praeis – spauskite „✔ Praėjo“.' : 'Išsaugota', null, 4000);
   };
+  const save = async () => {
+    commit(); syncOpen();
+    const s = w.start;
+    if (!s) return toast('Nurodykite pradžią');
+    const end = w.still ? '' : (w.ended || plusMin(s, 120));
+    if (end && end < s) return toast('Pabaiga ankstesnė už pradžią');
+    const row = { start: s, ended: end, intensity: w.intensity, kind: w.kind ?? '', locs: w.locs, chars: w.chars, symptoms: w.symptoms,
+      triggers: w.triggers, relief: w.relief, impact: w.impact, notes: w.notes };
+    const a = S.episodes.find(x => !x.ended && (!e || x.id !== e.id));
+    if (w.still && a) {
+      // jau pažymėtas tęsiamas skausmas – pasiūlyti jį papildyti
+      const uni = (x, y) => [...new Set([...(x || []), ...(y || [])])];
+      return confirmSheet(`Galvos skausmas jau pažymėtas nuo ${tsNice(a.start)}`, 'Papildyti esamą', async () => {
+        if (e) await api('api/do/delete', { t: 'episodes', id: e.id });
+        await doSave({
+          start: a.start < s ? a.start : s, ended: '', intensity: Math.max(a.intensity ?? -1, w.intensity ?? -1) < 0 ? null : Math.max(a.intensity ?? -1, w.intensity ?? -1),
+          kind: w.kind || a.kind || '', locs: uni(a.locs, w.locs), chars: uni(a.chars, w.chars), symptoms: uni(a.symptoms, w.symptoms),
+          triggers: uni(a.triggers, w.triggers), relief: uni(a.relief, w.relief), impact: w.impact || a.impact || '',
+          notes: [a.notes, w.notes].filter(Boolean).join('\n'),
+        }, a.id);
+      }, 'Šio lango duomenys bus pridėti prie jau pažymėto skausmo.');
+    }
+    await doSave(row, e?.id);
+  };
 
-  const render_ = () => {
-    const st = STEPS[step], last = step === STEPS.length - 1;
-    $('#wz', el).innerHTML = `<div class="wz-top"><div class="wz-dots">${STEPS.map((x, i) => `<button type="button" data-s="${i}" class="${i === step ? 'cur' : ''}${filled(i) ? ' ok' : ''}" aria-label="${esc(x.t)}"></button>`).join('')}</div>
-      <span class="small muted">${step + 1} / ${STEPS.length}</span></div>
-      <h3 class="wz-h">${esc(st.t)}</h3><div class="wz-body">${st.h()}</div>
-      <div class="sheet-actions">${step ? '<button class="btn" data-b>‹ Atgal</button>' : (e ? '<button class="btn danger" data-del>Ištrinti</button>' : '<button class="btn" data-x>Atšaukti</button>')}
-        ${last ? '' : `<button class="btn" data-ok>Išsaugoti</button>`}
-        <button class="btn primary" ${last ? 'data-ok' : 'data-n'}>${last ? 'Išsaugoti' : (filled(step) ? 'Toliau ›' : 'Praleisti ›')}</button></div>`;
-    st.b();
-    const body = $('.wz-body', el);
-    body.animate && body.animate([{ opacity: 0, transform: `translateX(${render_.dir * 24}px)` }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' });
-    $('#sheet').scrollTop = 0;
-    const nb = $('[data-n]', el);
-    const upd = () => { if (nb) nb.textContent = filled(step) ? 'Toliau ›' : 'Praleisti ›'; $$('.wz-dots button', el).forEach((d, i) => d.classList.toggle('ok', !!filled(i))); };
-    $('.wz-body', el).addEventListener('click', () => setTimeout(upd, 0));
-    $('.wz-body', el).addEventListener('input', upd);
-    $$('.wz-dots button', el).forEach(d => d.onclick = () => go_(+d.dataset.s));
-    $('[data-b]', el) && ($('[data-b]', el).onclick = () => go_(step - 1));
-    $('[data-n]', el) && ($('[data-n]', el).onclick = () => go_(step + 1));
-    $$('[data-ok]', el).forEach(b => b.onclick = () => { commit(); setTimeout(save, 0); });
+  openSheet(html, x => {
+    el = x;
     $('[data-x]', el) && ($('[data-x]', el).onclick = closeSheet);
+    $('[data-ok]', el).onclick = save;
     $('[data-del]', el) && ($('[data-del]', el).onclick = () => confirmSheet('Ištrinti šį įrašą?', 'Ištrinti', async () => {
       for (const d of dosesOf(e.id)) await api('api/do/delete', { t: 'doses', id: d.id });
       await delRow('episodes', e.id); toast('Ištrinta');
     }));
-  };
-  render_.dir = 1;
-  // neužbaigtas „Kita“ įvedimas – patvirtinti prieš einant toliau
-  const commit = () => $$('.wt-in', el).forEach(b => { if ($('input', b).value.trim()) $('button', b).click(); });
-  const go_ = i => { commit(); if (i < 0 || i >= STEPS.length) return; render_.dir = i > step ? 1 : -1; step = i; render_(); };
-  openSheet('<div id="wz" class="wz"></div>', x => { el = x; render_(); });
+    // laikas
+    $('#ep-s', el).onchange = ev => { w.start = ev.target.value; $$('#ep-when .chip', el).forEach(c => c.classList.remove('on')); };
+    $('#ep-when', el) && ($('#ep-when', el).onclick = ev => { const c = ev.target.closest('[data-m]'); if (!c) return; w.start = plusMin(nowLocal(), -c.dataset.m); $('#ep-s', el).value = w.start; $$('#ep-when .chip', el).forEach(y => y.classList.toggle('on', y === c)); });
+    $('#ep-e', el) && ($('#ep-e', el).onchange = ev => { w.ended = ev.target.value; });
+    $('#ep-on', el) && ($('#ep-on', el).onchange = ev => { w.still = ev.target.checked; $('#ep-e', el).disabled = w.still; if (!w.still && !w.ended) { w.ended = nowLocal() > w.start ? nowLocal() : plusMin(w.start, 120); $('#ep-e', el).value = w.ended; } });
+    // stiprumas, vieta, vaistai
+    bindPain(el, i => { w.intensity = i; });
+    drawLoc(); drawDoses();
+    $('#ep-m', el).onclick = ev => {
+      const b = ev.target.closest('.wt'); if (!b) return;
+      if (b.hasAttribute('data-new')) {
+        const box = $('#ep-newmed', el);
+        if (box.innerHTML) { box.innerHTML = ''; return; }
+        box.innerHTML = `<div class="card pad stack" style="margin-top:8px">${medFields(null, 'nm')}<button type="button" class="btn primary" id="nm-ok">Įrašyti ir pažymėti išgertą</button></div>`;
+        $('#nm-n', box).focus();
+        $('#nm-ok', box).onclick = async () => {
+          const id = await medCreate(box, 'nm'); if (!id) return;
+          const m = I.meds[id];
+          box.innerHTML = '';
+          $('[data-new]', el).insertAdjacentHTML('beforebegin', `<button type="button" class="wt sm" data-m="${id}"><i>💊</i><span>${esc(m.name)}${m.dose ? `<small>${esc(m.dose)}</small>` : ''}</span></button>`);
+          addDose(id);
+        };
+        return;
+      }
+      b.animate && b.animate([{ transform: 'scale(.9)' }, { transform: 'scale(1)' }], { duration: 160 });
+      addDose(+b.dataset.m);
+    };
+    // daugiau
+    if (!short) {
+      drawHead();
+      const upd = () => { const n = moreCount(); $('#ep-mc', el).textContent = n ? ' · užpildyta ' + n : ''; };
+      bindTiles($('#wz-c', el), () => { w.chars = tileVals($('#wz-c', el)); upd(); });
+      bindTiles($('#wz-k', el), () => { w.kind = tileVal($('#wz-k', el)); upd(); });
+      bindTiles($('#wz-y', el), () => { w.symptoms = tileVals($('#wz-y', el)); upd(); });
+      bindTiles($('#wz-t', el), () => { w.triggers = tileVals($('#wz-t', el)); upd(); });
+      bindTiles($('#wz-rl', el), () => { w.relief = tileVals($('#wz-rl', el)); upd(); });
+      bindTiles($('#wz-i', el), () => { w.impact = tileVal($('#wz-i', el)) || ''; upd(); });
+      $('#wz-n', el).oninput = ev => { w.notes = ev.target.value; upd(); };
+    }
+  });
 }
 
-// greitas vaisto pažymėjimas
-function medQuickSheet(eid) {
+// ---- greitas vaisto pažymėjimas: paspaudus vaistą įrašoma iš karto, skausmui priskiriama pagal laiką
+function medQuickSheet() {
   const list = meds().filter(m => m.kind !== 'profilaktinis').concat(meds().filter(m => m.kind === 'profilaktinis'));
   openSheet(`<h3>💊 Išgėriau vaistų</h3><div class="stack">
     ${list.length ? `<div class="medbtns">${list.map(m => `<button class="btn" data-m="${m.id}"><span>${esc(m.name)}</span><small>${esc(m.dose || MED_KINDS[m.kind]?.split(' (')[0] || '')}</small></button>`).join('')}</div>` : '<p class="muted" style="margin:0">Vaistų sąrašas tuščias. Įrašykite vaistą žemiau – kitą kartą jis bus mygtukas.</p>'}
     <details class="more" ${list.length ? '' : 'open'}><summary>＋ Naujas vaistas</summary><div class="stack" style="margin-top:8px">
-      <div class="fgrid"><label class="field"><span>Pavadinimas</span><input type="text" id="m-n" placeholder="pvz. Ibuprofenas"></label><label class="field"><span>Dozė</span><input type="text" id="m-d" placeholder="pvz. 400 mg"></label></div>
-      <label class="field"><span>Rūšis (svarbu ataskaitai)</span><select id="m-k">${Object.entries(MED_KINDS).map(([k, v]) => `<option value="${k}" ${k === 'nvnu' ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+      ${medFields(null, 'm')}
       <button class="btn" id="m-add">Įrašyti ir pažymėti išgertą</button></div></details>
     <label class="field"><span>Kada išgerta</span><input type="datetime-local" id="m-ts" value="${nowLocal()}"></label>
     <div class="sheet-actions"><button class="btn" data-x>Atšaukti</button></div></div>`, el => {
     $('[data-x]', el).onclick = closeSheet;
     const mark = async mid => {
       const opt = { med_id: mid, ts: $('#m-ts', el).value || nowLocal() };
-      if (eid !== undefined) opt.episode_id = eid;
       await act('dose', opt);
       closeSheet();
       const s = S.profile.settings;
-      toast(`Pažymėta: ${I.meds[mid].name} ${hhmm(opt.ts)}${s.mc_on ? `. Po ${fmt1(s.mc_hours)} val. paklausiu, ar padėjo.` : ''}`, null, 4500);
+      toast(`Pažymėta: ${I.meds[mid].name} ${hhmm(opt.ts)}${s.mc_on ? `. Po ${fmt1(s.mc_hours)} val. telefone paklausiu, ar padėjo.` : ''}`, null, 4500);
     };
     $$('[data-m]', el).forEach(b => b.onclick = () => mark(+b.dataset.m));
-    $('#m-add', el).onclick = async () => {
-      const name = $('#m-n', el).value.trim(); if (!name) return toast('Įrašykite pavadinimą');
-      const r = await api('api/do/save', { t: 'meds', row: { name, dose: $('#m-d', el).value, kind: $('#m-k', el).value } });
-      await load(true); mark(r.id);
-    };
+    $('#m-add', el).onclick = async () => { const id = await medCreate(el, 'm'); if (id) mark(id); };
   });
 }
 
+// ---- vieno išgerto vaisto langas (tie patys laukai kaip skausmo lange)
 function doseSheet(d) {
+  if (!d) return;
+  const ep = d.episode_id && I.episodes[d.episode_id];
   openSheet(`<h3>💊 ${esc(I.meds[d.med_id]?.name || 'Vaistas')}</h3><div class="stack">
-    <div class="fgrid"><label class="field"><span>Kada</span><input type="datetime-local" id="d-ts" value="${esc(d.ts)}"></label><label class="field"><span>Dozė</span><input type="text" id="d-a" value="${esc(d.amount || '')}"></label></div>
-    <div><span class="lbl-s">Ar padėjo?</span>${segHtml('d-e', { padejo: '✅ Padėjo', is_dalies: '🟡 Iš dalies', nepadejo: '❌ Ne' }, d.effect || '')}</div>
-    <label class="field"><span>Pastaba</span><input type="text" id="d-n" value="${esc(d.note || '')}"></label>
+    ${doseFields(d)}
+    <div class="small muted">${ep ? `Priskirta galvos skausmui: ${esc(tsNice(ep.start))}` : 'Galvos skausmui nepriskirta.'} Priskiriama pagal išgėrimo laiką.</div>
     <div class="sheet-actions"><button class="btn danger" id="d-del">Ištrinti</button><button class="btn primary" id="d-ok">Išsaugoti</button></div></div>`, el => {
-    bindSeg($('#d-e', el), true);
+    bindDoseFields(el);
     $('#d-del', el).onclick = async () => { closeSheet(); await delRow('doses', d.id); };
-    $('#d-ok', el).onclick = async () => { const row = { id: d.id, ts: $('#d-ts', el).value, amount: $('#d-a', el).value, effect: segVal($('#d-e', el)) || '', note: $('#d-n', el).value }; closeSheet(); await saveRow('doses', row); };
+    $('#d-ok', el).onclick = async () => { const row = { id: d.id, ...doseRead(el) }; closeSheet(); await saveRow('doses', row); };
   });
 }
 
@@ -1027,6 +1040,9 @@ VIEWS.nustatymai = () => {
       <div class="small muted">Vaistai nuo galvos skausmo – kad pažymėti užtektų vieno paspaudimo. Rūšis svarbi ataskaitai gydytojui.</div>
       <div class="card list">${meds().map(m => `<div class="li" data-med="${m.id}"><span class="ico">💊</span><div class="grow"><b>${esc(m.name)}</b> <span class="small muted">${esc(m.dose || '')}</span><div class="small muted">${esc((MED_KINDS[m.kind] || '').split(' (')[0])}</div></div><span class="muted">›</span></div>`).join('') || '<div class="empty">Dar nėra vaistų</div>'}</div></div>
 
+    <div class="card pad stack"><b>🤕 Galvos skausmo pildymas</b>
+      <div class="tline"><div class="grow"><b>Trumpas pildymas</b><span class="small muted">Tik laikas, stiprumas, kuri pusė ir vaistai. Papildomų klausimų (pobūdis, simptomai, priežastys, pastabos) neliks visai.</span></div><label class="switch"><input type="checkbox" id="p-short" ${s.short_form ? 'checked' : ''}><i></i></label></div></div>
+
     <div class="card pad stack"><b>🌓 Išvaizda</b>
       <div class="small muted">Tema šiame įrenginyje (kompiuteryje ir telefone galima skirtinga).</div>${themeSeg()}</div>
 
@@ -1036,6 +1052,8 @@ VIEWS.nustatymai = () => {
       <div class="mini2"><label class="field"><span>Nuo</span><input type="time" id="nt-f" value="${esc(s.wr_from)}"></label><label class="field"><span>Iki</span><input type="time" id="nt-t" value="${esc(s.wr_to)}"></label><label class="field"><span>Ne dažniau, val.</span><input type="number" id="nt-e" value="${esc(s.wr_every)}" step="0.5" min="1"></label></div>
       <div class="tline"><div class="grow"><b>💊 Paklausti, ar padėjo vaistai</b><span class="small muted">Praėjus nurodytam laikui po vaisto – pranešimas su mygtukais „Padėjo / Iš dalies / Nepadėjo“.</span></div><label class="switch"><input type="checkbox" id="nt-mc" ${s.mc_on ? 'checked' : ''}><i></i></label></div>
       <label class="field"><span>Po kiek valandų klausti</span><input type="number" id="nt-h" value="${esc(s.mc_hours)}" step="0.5" min="0.5"></label>
+      <div class="tline"><div class="grow"><b>🤕 Paklausti, ar dar skauda galvą</b><span class="small muted">Jei pamiršote pažymėti „Praėjo“ – pranešimas su mygtukais „Praėjo / Dar skauda“.</span></div><label class="switch"><input type="checkbox" id="nt-ep" ${s.ep_on ? 'checked' : ''}><i></i></label></div>
+      <label class="field"><span>Po kiek valandų nuo pradžios klausti</span><input type="number" id="nt-eh" value="${esc(s.ep_hours)}" step="0.5" min="1"></label>
       <div class="row wrap"><button class="btn primary" id="nt-save">Išsaugoti</button><button class="btn" id="nt-test">📨 Išbandyti</button></div>
       <div class="small muted" id="nt-st"></div></div>
 
@@ -1057,6 +1075,7 @@ VIEWS.nustatymai = () => {
       <button class="btn danger" id="p-del">Ištrinti profilį ir visus jo duomenis</button></div>
   </div>`;
   bindTheme();
+  $('#p-short').onchange = async ev => { await act('profile_save', { settings: { short_form: ev.target.checked } }, true); toast(ev.target.checked ? 'Įjungtas trumpas pildymas' : 'Išjungtas trumpas pildymas'); };
   let emoji = p.emoji;
   $('#p-e').onclick = e => { const b = e.target.closest('button'); if (!b) return; emoji = b.textContent; $$('#p-e button').forEach(x => x.classList.toggle('on', x === b)); };
   $('#p-save').onclick = async () => { await act('profile_save', { name: $('#p-n').value, emoji, goal_ml: +$('#p-g').value }); toast('Išsaugota'); };
@@ -1104,7 +1123,7 @@ VIEWS.nustatymai = () => {
     $('#nt-st').textContent = st.error ? '⚠️ ' + st.error : st.last ? 'Paskutinis išsiųstas: ' + tsNice(st.last) : '';
   };
   api('api/notify_status').then(drawPhones).catch(() => { });
-  const ntSave = () => act('profile_save', { settings: { notify: phones, wr_on: $('#nt-wr').checked, wr_from: $('#nt-f').value, wr_to: $('#nt-t').value, wr_every: +$('#nt-e').value || 2, mc_on: $('#nt-mc').checked, mc_hours: +$('#nt-h').value || 2 } }, true);
+  const ntSave = () => act('profile_save', { settings: { notify: phones, wr_on: $('#nt-wr').checked, wr_from: $('#nt-f').value, wr_to: $('#nt-t').value, wr_every: +$('#nt-e').value || 2, mc_on: $('#nt-mc').checked, mc_hours: +$('#nt-h').value || 2, ep_on: $('#nt-ep').checked, ep_hours: +$('#nt-eh').value || 4 } }, true);
   $('#nt-save').onclick = async () => { await ntSave(); toast('Išsaugota'); };
   $('#nt-test').onclick = async () => {
     await ntSave();
@@ -1143,15 +1162,13 @@ function drinkTypeSheet(t, parent) {
 }
 function medSheet(m) {
   openSheet(`<h3>${m ? '💊 ' + esc(m.name) : 'Naujas vaistas'}</h3><div class="stack">
-    <div class="fgrid"><label class="field"><span>Pavadinimas</span><input type="text" id="v-n" value="${esc(m?.name || '')}" placeholder="pvz. Ibuprofenas"></label>
-      <label class="field"><span>Dozė</span><input type="text" id="v-d" value="${esc(m?.dose || '')}" placeholder="pvz. 400 mg"></label></div>
-    <label class="field"><span>Rūšis</span><select id="v-k">${Object.entries(MED_KINDS).map(([k, v]) => `<option value="${k}" ${k === (m?.kind || 'nvnu') ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+    ${medFields(m)}
     <div class="sheet-actions">${m ? '<button class="btn danger" id="v-del">Pašalinti</button>' : '<button class="btn" data-x>Atšaukti</button>'}<button class="btn primary" id="v-ok">Išsaugoti</button></div></div>`, el => {
     $('[data-x]', el) && ($('[data-x]', el).onclick = closeSheet);
     $('#v-del', el) && ($('#v-del', el).onclick = async () => { closeSheet(); await delRow('meds', m.id); toast('Pašalinta (istorija išlieka)'); });
     $('#v-ok', el).onclick = async () => {
-      const row = { name: $('#v-n', el).value, dose: $('#v-d', el).value, kind: $('#v-k', el).value };
-      if (!row.name.trim()) return toast('Įrašykite pavadinimą');
+      const row = medRead(el);
+      if (!row.name) return toast('Įrašykite pavadinimą');
       if (m) row.id = m.id;
       closeSheet(); await saveRow('meds', row);
     };

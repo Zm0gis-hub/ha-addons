@@ -25,9 +25,9 @@ Kiekvienas žmogus turi **savo profilį** ir mato tik savo duomenis.
 | Skiltis | Kas ten |
 |---|---|
 | 💧 **Vanduo** | Paspauskite gėrimą – pridedamas įprastas kiekis (pvz. +250 ml). **Kava** turi rūšis: paspaudus iššoka pasirinkimas (Americano, Cappuccino). **Kitas kiekis** – pasirinkti kiekį ar laiką. Žiedas rodo dienos tikslą. Įrašą ištrinti – ✕. **📈 Istorija** – 7/30/90 dienų. |
-| 🤕 **Galva** | **＋ Galvos skausmas** – pildoma žingsniais: stiprumas (slankiklis), vieta (paspaudžiama ant galvos piešinio), pobūdis, simptomai, provokatoriai, vaistai, kas padėjo. Bet kurį žingsnį galima praleisti, **Išsaugoti** – bet kada. Kol skauda, viršuje juosta: **💊 Vaistai**, **✏️ Pildyti**, **✔ Praėjo**. Kalendoriuje dienos nuspalvintos pagal stiprumą, 💊 – vartoti vaistai. **Įrašyti praėjusį** – jei pamiršote įrašyti. |
+| 🤕 **Galva** | **＋ Galvos skausmas** – pasirinkite, kada prasidėjo, ir paspauskite stiprumą (Lengvas / Vidutinis / Stiprus) – įrašyta. **💊 Išgėriau vaistų** – paspaudus vaistą įrašoma iš karto (skausmui priskiriama pagal laiką). Kol skauda, viršuje juosta: **💊 Vaistai**, **✏️ Pildyti**, **✔ Praėjo** (vienas paspaudimas). Pildymo lange – laikas, stiprumas, kuri pusė, vaistai; kita – po **Daugiau (nebūtina)**. Paspaudus vaistą skausmo kortelėje – galima pataisyti laiką, dozę, ar padėjo. Kalendoriuje dienos nuspalvintos pagal stiprumą, 💊 – vartoti vaistai. **Įrašyti praėjusį** – jei pamiršote įrašyti. |
 | 📋 **Ataskaita** | Ataskaita gydytojui už 1/3/6/12 mėn. ar savo laikotarpį. **🖨 Spausdinti / PDF** (patogiausia kompiuteryje → „Išsaugoti kaip PDF“) ir **CSV** Excel'iui. Apačioje – „Klausimai gydytojui“. |
-| ⚙️ **Nustatymai** | Vardas, vandens tikslas, gėrimai (pavadinimas, kiekis, ar skaičiuoti į tikslą, kofeinas, rūšys – pvz. Kava → Americano / Cappuccino), **mano vaistai** (rūšis svarbi ataskaitai), pranešimai, laikrodis, duomenų atsisiuntimas. |
+| ⚙️ **Nustatymai** | Vardas, vandens tikslas, gėrimai (pavadinimas, kiekis, ar skaičiuoti į tikslą, kofeinas, rūšys – pvz. Kava → Americano / Cappuccino), **mano vaistai** (rūšis svarbi ataskaitai), **trumpas galvos skausmo pildymas**, pranešimai, laikrodis, duomenų atsisiuntimas. |
 
 **Vaistų rūšis** (triptanas, nuskausminamasis, NVNU ir kt.) naudojama ataskaitoje: skaičiuojama, kiek dienų per mėnesį vartota vaistų nuo skausmo. Jei jų daug, ataskaitoje atsiranda pastaba – verta aptarti su gydytoju.
 
@@ -37,6 +37,7 @@ Kiekvienas žmogus turi **savo profilį** ir mato tik savo duomenis.
 
 - **💧 Priminti atsigerti** – tik tada, kai atsiliekate nuo dienos tikslo ir seniai gėrėte, ne dažniau nei nurodyta. Pranešime yra mygtukai „+250 ml vanduo“ – paspaudus įrašoma iš karto (pranešimas matomas ir laikrodyje).
 - **💊 Ar padėjo vaistai?** – po nurodyto laiko (numatytai 2 val.) atsiunčiamas klausimas su mygtukais Padėjo / Iš dalies / Nepadėjo.
+- **🤕 Ar dar skauda galvą?** – jei pamiršote pažymėti „Praėjo“, po nurodyto laiko (numatytai 4 val.) – mygtukai Praėjo / Dar skauda.
 
 Priedas turi būti rodomas šoniniame meniu, kad paspaudus pranešimą atsidarytų Sveikata.
 

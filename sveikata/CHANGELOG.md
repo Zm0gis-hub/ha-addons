@@ -1,5 +1,19 @@
 # Pakeitimai
 
+## 1.6.0 – paprastesnis galvos skausmo ir vaistų vedimas
+- **＋ Galvos skausmas** – pasirenkate, kada prasidėjo, ir paspaudžiate stiprumą (Lengvas / Vidutinis / Stiprus) – įrašyta. „Pildyti išsamiau“ – jei norisi daugiau.
+- **✔ Praėjo** – vienas paspaudimas (pataisyti galima iškart iš pranešimo apačioje).
+- Vietoj 7 žingsnių – **vienas langas**: laikas, stiprumas, kuri pusė, vaistai. Pobūdis, simptomai, priežastys, kas padėjo ir pastabos – po „Daugiau (nebūtina)“.
+- **Trumpas pildymas** (Nustatymai → Galvos skausmo pildymas): papildomų klausimų nelieka visai.
+- **Stiprumas visur žymimas vienodai**: trys mygtukai ir, jei norisi, tikslesnė skalė 0–10.
+- **Vienas vaisto langas visur**: kada išgerta (data ir laikas), dozė, ar padėjo, pastaba. Atsidaro ir paspaudus vaistą skausmo kortelėje.
+- **Naujas vaistas visur įrašomas vienodai** – su rūšimi (svarbu ataskaitai).
+- **„Ar padėjo“ klausiama tik telefono pranešimu** – „Praėjo“ to nebeklausia.
+- **Vaistas pats priskiriamas tam skausmui, į kurio laiką patenka** (programoje ir laikrodyje vienodai); įrašius praėjusį skausmą, prie jo prisijungia tuo metu pažymėti vaistai.
+- **🤕 Ar dar skauda galvą?** – jei „Praėjo“ nepažymėta, po 4 val. (keičiama nustatymuose) pranešimas su mygtukais „Praėjo / Dar skauda“.
+- Jei skausmas jau pažymėtas, vietoj klaidos siūloma **papildyti esamą**.
+- Seni įrašai nekeičiami.
+
 ## 1.5.0
 - 🌓 **Spalvų tema**: Nustatymai → Išvaizda – Automatiškai (kaip telefone / kompiuteryje), ☀️ Šviesi arba 🌙 Tamsi. Įsimenama atskirai kiekviename įrenginyje.
 

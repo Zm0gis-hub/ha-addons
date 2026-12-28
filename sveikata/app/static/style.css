@@ -442,3 +442,26 @@ table.t td.n, table.t th.n { text-align: right; font-variant-numeric: tabular-nu
 html.modal-open, html.modal-open body { overflow: hidden; overscroll-behavior: none; }
 #sheet { overscroll-behavior: contain; }
 #sheet-bg, #pop-bg { touch-action: none; overscroll-behavior: none; }
+
+/* 1.6.0: vienas galvos skausmo langas, vienodas stiprumas */
+.pain3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pain3 button { --c: var(--i0); display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 58px; border-radius: 14px; cursor: pointer;
+  border: 1.5px solid var(--line); background: color-mix(in srgb, var(--c) 14%, var(--card)); color: var(--ink); padding: 6px 4px; }
+.pain3 button b { font-size: 15px; }
+.pain3 button small { font-size: 11.5px; color: var(--muted); }
+.pain3 button.on { background: var(--c); border-color: transparent; color: #1d1d1d; box-shadow: 0 0 0 2px var(--ink) inset; }
+.pain3 button.on small { color: #1d1d1d; }
+.ints.sm { margin-top: 8px; gap: 3px; }
+.ints.sm button { min-height: 30px; font-size: 12.5px; border-radius: 8px; font-weight: 700; }
+.wtiles.sm { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.wt.sm { min-height: 60px; padding: 6px 4px; border-radius: 12px; }
+.wt.sm i { font-size: 20px; }
+.wt.sm svg.mini { width: 28px; height: 28px; }
+.wt.sm span { font-size: 12px; }
+.ep-form > div > .lbl-s { margin-bottom: 6px; }
+.wdose .dz-h { cursor: pointer; gap: 8px; }
+.wdose.open { border-color: var(--accent); }
+.wdose .dz-ed { padding-top: 4px; }
+.tg.med[data-dtag] { cursor: pointer; }
+.wdose .x { border: 0; background: transparent; color: var(--muted); font-size: 18px; cursor: pointer; }
+.fgrid > * { min-width: 0; } .fgrid input { min-width: 0; width: 100%; }

@@ -120,6 +120,9 @@ PROFILE_DEFAULTS = {
     "wr_every": 2,         # valandos
     "mc_on": True,         # po kiek laiko paklausti, ar padėjo vaistai
     "mc_hours": 2,
+    "ep_on": True,         # jei „Praėjo“ nepažymėta – paklausti, ar dar skauda
+    "ep_hours": 4,
+    "short_form": False,   # trumpas galvos skausmo pildymas (be papildomų klausimų)
     "doc_notes": "",       # klausimai gydytojui (ataskaitoje)
 }
 
@@ -368,10 +371,15 @@ def act_save(d, pid):
         raise ValueError("Nežinoma lentelė")
     row = clean_row(t, d.get("row") or {}, pid)
     rid = num((d.get("row") or {}).get("id"))
+    if t == "doses" and "episode_id" not in (d.get("row") or {}) and (row.get("ts") or not rid):
+        # skausmas nenurodytas – priskiriama pagal laiką (kaip iš laikrodžio)
+        row["episode_id"] = episode_at(pid, row.get("ts") or now())
     if rid:
         owned(t, rid, pid)
         if row:
             DB.execute(f"UPDATE {t} SET {','.join(c + '=?' for c in row)} WHERE id=?", [*row.values(), rid])
+        if t == "episodes":
+            attach_loose(pid, rid)
         return {"id": rid}
     row["profile_id"] = pid
     if t == "drinks":
@@ -392,7 +400,10 @@ def act_save(d, pid):
             row["asked"] = 0
     if t in ("drink_types", "meds"):
         row.setdefault("pos", (DB.execute(f"SELECT COALESCE(MAX(pos),0)+1 FROM {t} WHERE profile_id=?", (pid,)).fetchone()[0]))
-    return {"id": insert(t, row)}
+    new_id = insert(t, row)
+    if t == "episodes":
+        attach_loose(pid, new_id)
+    return {"id": new_id}
 
 
 def act_delete(d, pid):
@@ -439,6 +450,29 @@ def active_episode(pid):
     return dict(r) if r else None
 
 
+def episode_at(pid, ts):
+    """Skausmas, kurio laikas apima ts. Jei tokio nėra – tęsiamas skausmas, prasidėjęs ne vėliau kaip po 3 val."""
+    r = DB.execute("""SELECT id FROM episodes WHERE profile_id=? AND start<=? AND (ended='' OR ended>=?)
+                      ORDER BY start DESC LIMIT 1""", (pid, ts, ts)).fetchone()
+    if r:
+        return r["id"]
+    a = active_episode(pid)
+    if a:
+        lim = (dt.datetime.fromisoformat(ts) + dt.timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M")
+        if a["start"] <= lim:
+            return a["id"]
+    return None
+
+
+def attach_loose(pid, eid):
+    """Vaistai be skausmo įrašo, išgerti per šį skausmą, priskiriami jam."""
+    e = get_episode(eid, pid)
+    if not e or not e["start"]:
+        return
+    DB.execute("""UPDATE doses SET episode_id=? WHERE profile_id=? AND episode_id IS NULL AND ts>=? AND ts<=?""",
+               (eid, pid, e["start"], e["ended"] or now()))
+
+
 def start_episode(pid, intensity=None, ts=None, uid=""):
     if uid and DB.execute("SELECT 1 FROM episodes WHERE uid=?", (uid,)).fetchone():
         return None
@@ -447,8 +481,10 @@ def start_episode(pid, intensity=None, ts=None, uid=""):
         if intensity is not None and (a["intensity"] or 0) < intensity:
             DB.execute("UPDATE episodes SET intensity=?, updated=? WHERE id=?", (intensity, now(), a["id"]))
         return a["id"]
-    return insert("episodes", {"profile_id": pid, "start": ts or now(), "ended": "", "intensity": intensity,
-                               "uid": uid or secrets.token_hex(8), "created": now(), "updated": now()})
+    eid = insert("episodes", {"profile_id": pid, "start": ts or now(), "ended": "", "intensity": intensity,
+                              "uid": uid or secrets.token_hex(8), "created": now(), "updated": now()})
+    attach_loose(pid, eid)
+    return eid
 
 
 def act_episode_end(d, pid):
@@ -476,8 +512,7 @@ def add_dose(pid, med_id, ts=None, uid="", episode_id="auto"):
         raise ValueError("Nėra tokio vaisto")
     ts = ts or now()
     if episode_id == "auto":
-        a = active_episode(pid)
-        episode_id = a["id"] if a else None
+        episode_id = episode_at(pid, ts)
     elif episode_id:
         owned("episodes", episode_id, pid)
     else:
@@ -952,6 +987,19 @@ def collect_reminders(nowdt=None):
                             [{"action": f"SVK_D_{x['id']}_padejo", "title": "Padėjo"},
                              {"action": f"SVK_D_{x['id']}_is_dalies", "title": "Iš dalies"},
                              {"action": f"SVK_D_{x['id']}_nepadejo", "title": "Nepadėjo"}]))
+        # galvos skausmas: jei „Praėjo“ nepažymėta – paklausti, ar dar skauda
+        if s.get("ep_on"):
+            hours = max(1, float(num(s.get("ep_hours")) or 4))
+            a = active_episode(pid)
+            if a and a["start"] >= (nowdt - dt.timedelta(days=3)).strftime("%Y-%m-%dT%H:%M"):
+                last = meta_get(f"ep_ask_{a['id']}") or a["start"]
+                if (nowdt - dt.datetime.fromisoformat(last)).total_seconds() >= hours * 3600:
+                    meta_set(f"ep_ask_{a['id']}", nowdt.strftime("%Y-%m-%dT%H:%M"))
+                    out.append((pid, "🤕 Ar dar skauda galvą?", f"Pažymėta nuo {a['start'][11:16]}"
+                                + (f" ({a['start'][5:10].replace('-', '.')})" if a["start"][:10] != nowdt.strftime("%Y-%m-%d") else "")
+                                + ". Jei praėjo – paspauskite „Praėjo“.", f"sveikata_skausmas_{a['id']}",
+                                [{"action": f"SVK_E_{a['id']}_praejo", "title": "Praėjo"},
+                                 {"action": f"SVK_E_{a['id']}_skauda", "title": "Dar skauda"}]))
     return out
 
 
@@ -979,6 +1027,13 @@ def handle_action(action):
         try:
             if m:
                 add_drink(int(m.group(1)), int(m.group(2)), int(m.group(3)), src="pranesimas")
+            elif re.match(r"^SVK_E_\d+_(praejo|skauda)$", action or ""):
+                m = re.match(r"^SVK_E_(\d+)_(praejo|skauda)$", action)
+                eid = int(m.group(1))
+                if m.group(2) == "praejo":
+                    DB.execute("UPDATE episodes SET ended=?, updated=? WHERE id=? AND ended=''", (now(), now(), eid))
+                else:  # dar skauda – kitą kartą paklausti po tiek pat valandų
+                    meta_set(f"ep_ask_{eid}", now())
             else:
                 m = re.match(r"^SVK_D_(\d+)_(padejo|is_dalies|nepadejo)$", action or "")
                 if not m:
